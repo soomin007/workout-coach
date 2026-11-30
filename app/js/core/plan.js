@@ -339,11 +339,13 @@ export const FULL_EXTRA_SLOTS = {
 };
 export const FULL_SETS = { base: 2, max: 3 };
 
+// 허리가 불편하다고 고른 날은 하체 핵심을 허리에 무게가 실리지 않는 레그 익스텐션 자리에서 고른다(스쿼트 계열 허리 통증 메모 10/29, 11/9, 11/23, 11/30).
 function buildFullPlan(state, minutes, now, where) {
   const used = new Set(), planned = [];
   const order = [...FULL_PARTS].sort((a, b) => partNeed(state, b, now) - partNeed(state, a, now));
+  const back = effectiveCheck(state, now).pain === 'back';
   for (const part of order) {
-    const slot = CORE_SLOTS[part][0];
+    const slot = part === 'lower' && back ? 'secondary_lower' : CORE_SLOTS[part][0];
     const e = chooseForSlot(state, part, slot, used, now, where);
     if (!e) continue;
     planned.push({ p: e, slot, part, main: true, sets: FULL_SETS.base });

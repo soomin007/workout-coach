@@ -7,7 +7,7 @@ import { toCSV, toTXT } from './core/export.js';
 import { loadSyncConfig, saveSyncConfig, syncOnce, fetchRemote, validRepo, transferLink, parseTransfer } from './core/sync.js';
 import { replacementCandidates, recommendPart, todaysHistory } from './core/plan.js';
 import { profileFor, lastPerformance, lighterThanUsual, recoverySuggested, RECOVERY } from './core/coach.js';
-import { PART_LABEL, LOAD_MODES, CORE_SLOTS, OPTIONAL_SLOTS, PART_MUSCLES, ALL_CATALOG, MUSCLE_LABEL, EMPHASIS, slotName } from './core/catalog.js';
+import { PART_LABEL, LOAD_MODES, CORE_SLOTS, OPTIONAL_SLOTS, PART_MUSCLES, FULL_PARTS, ALL_CATALOG, MUSCLE_LABEL, EMPHASIS, slotName } from './core/catalog.js';
 import { localISODate, fmtClock } from './core/util.js';
 import { esc, nw, joinMeta, toast, sheet, confirmSheet, choiceSheet, listHtml, numberSheet, textSheet, handleSheetBack, sheetOpen } from './ui/dom.js';
 import { renderToday, renderRecords, renderSettings, renderRestbar, restNoticeText, noticePayload, evidenceHtml, startSheetHtml, gripSheetHtml, INTENSITY, MODE_LABEL, EMPTY_OK } from './ui/views.js';
@@ -500,10 +500,11 @@ async function startFlow({ part = null, home = false, extra = false, replan = fa
       const p = v('part');
       const warn = [
         v('energy') === 'very_tired' ? '매우 피곤한 날은 쉬는 편이 낫습니다. 한다면 가볍게 고르세요.' : null,
-        p === 'lower' && v('lowerDoms') === '3' ? '하체 근육통이 심한 날입니다. 다른 부위나 휴식을 권합니다. 이 부위로 하면 가볍게 하는 방법을 안내합니다.' : null,
-        ['push', 'pull'].includes(p) && v('upperDoms') === '3' ? '상체 근육통이 심한 날입니다. 다른 부위나 휴식을 권합니다. 이 부위로 하면 가볍게 하는 방법을 안내합니다.' : null,
-        p === 'push' && v('pain') === 'shoulder' ? '어깨가 불편한 날의 Push 는 통증이 없는 범위에서만 하세요.' : null,
-        p === 'lower' && v('pain') === 'knee' ? '무릎이 불편한 날의 Lower 는 통증이 없는 범위에서만 하세요.' : null,
+        ['lower', 'full'].includes(p) && v('lowerDoms') === '3' ? '하체 근육통이 심한 날입니다. 다른 부위나 휴식을 권합니다. 이 부위로 하면 가볍게 하는 방법을 안내합니다.' : null,
+        ['push', 'pull', 'full'].includes(p) && v('upperDoms') === '3' ? '상체 근육통이 심한 날입니다. 다른 부위나 휴식을 권합니다. 이 부위로 하면 가볍게 하는 방법을 안내합니다.' : null,
+        ['push', 'full'].includes(p) && v('pain') === 'shoulder' ? `어깨가 불편한 날의 ${p === 'full' ? '밀기 운동은' : 'Push 는'} 통증이 없는 범위에서만 하세요.` : null,
+        ['lower', 'full'].includes(p) && v('pain') === 'knee' ? `무릎이 불편한 날의 ${p === 'full' ? '하체 운동은' : 'Lower 는'} 통증이 없는 범위에서만 하세요.` : null,
+        p === 'full' && v('pain') === 'back' ? `허리가 불편한 날의 전신은 하체를 스쿼트 대신 ${tightName('레그 익스텐션')}으로 짭니다.` : null,
         v('intensity') === 'strength' && (['tired', 'very_tired'].includes(v('energy')) || (v('pain') && v('pain') !== 'none'))
           ? '피곤하거나 불편한 곳이 있는 날은 무거운 날보다 일반을 권합니다.' : null,
       ].filter(Boolean);
@@ -530,7 +531,9 @@ async function startFlow({ part = null, home = false, extra = false, replan = fa
   // 오늘 할 부위 근육통이 '꽤 있음' 이상이면 가볍게 한 날을 제안한다 (정책 16절).
   let recovery = false;
   if (recoverySuggested(data.check, data.part)) {
-    const where = data.part === 'lower' ? '하체' : '상체';
+    const sore = (k) => Number(data.check[k] ?? store.state.check[k]) >= 2;
+    const where = data.part === 'full' ? (sore('upperDoms') && sore('lowerDoms') ? '상체와 하체' : sore('lowerDoms') ? '하체' : '상체')
+      : data.part === 'lower' ? '하체' : '상체';
     const v = await sheet(`<h3>${where} 근육통이 있는 날이에요</h3><p class="small">가볍게 한 날로 하면 운동은 그대로 두고, 무게는 평소 처방의 약 ${Math.round(RECOVERY.pct * 100)}%, 운동마다 ${RECOVERY.sets}세트, ${RECOVERY.rir}회 이상 남기고 멈추도록 채워 둡니다. 이 날 기록은 다음 무게 처방에 쓰지 않습니다.</p>
       ${listHtml([{ value: 'recovery', label: '가볍게 한 날로 시작' }, { value: 'normal', label: '평소대로 시작' }])}`);
     if (!v) return;
@@ -741,7 +744,9 @@ async function customExercise(uid) {
   const f = r.data;
   // 사용자 운동 생성과 교체를 한 커밋으로: 교체가 실패하면 사용자 운동도 남지 않는다.
   run((s) => {
-    const x = T.createCustomExercise(s, { name: f.name, part: s.session.part, role: e.slot, primary: [...e.primary], secondary: [...e.secondary], compound: e.compound, mode: f.mode, inc: f.inc, range: [+f.lo, +f.hi], rest: +f.rest, unilateral: f.uni === '1', measure: e.measure });
+    // 전신 세션에서는 바꾸려는 운동의 원래 부위로 만든다(정책 25절)
+    const part = s.session.part === 'full' ? e.part || profileFor(s, e.exerciseId)?.part || 'push' : s.session.part;
+    const x = T.createCustomExercise(s, { name: f.name, part, role: e.slot, primary: [...e.primary], secondary: [...e.secondary], compound: e.compound, mode: f.mode, inc: f.inc, range: [+f.lo, +f.hi], rest: +f.rest, unilateral: f.uni === '1', measure: e.measure });
     return T.replaceExercise(s, uid, x.id);
   }, (ne) => `${ne.name}(으)로 바꿨습니다.`);
 }
@@ -760,8 +765,11 @@ async function addExercise() {
     return;
   }
   if (chosen.value !== '__new') return;
-  const slots = [...(CORE_SLOTS[s.part] || []), ...(OPTIONAL_SLOTS[s.part] || [])];
-  const muscles = PART_MUSCLES[s.part] || ['core'];
+  // 전신 세션은 하체, 밀기, 당기기의 자리와 근육을 모두 보이고, 고른 역할의 부위로 만든다(정책 25절).
+  const partsHere = s.part === 'full' ? FULL_PARTS : [s.part];
+  const slots = partsHere.flatMap((p) => [...(CORE_SLOTS[p] || []), ...(OPTIONAL_SLOTS[p] || [])]);
+  const muscles = s.part === 'full' ? FULL_PARTS.flatMap((p) => PART_MUSCLES[p]) : PART_MUSCLES[s.part] || ['core'];
+  const partOfRole = (role) => partsHere.find((p) => [...(CORE_SLOTS[p] || []), ...(OPTIONAL_SLOTS[p] || [])].includes(role)) || partsHere[0];
   const r = await sheet(`<h3>새 운동 만들기</h3>
     <label class="field">이름<input type="text" name="name" autocomplete="off"></label>
     <div class="grid2" style="margin-top:8px">
@@ -780,7 +788,7 @@ async function addExercise() {
   if (!r) return;
   const f = r.data;
   run((st) => {
-    const x = T.createCustomExercise(st, { name: f.name, part: st.session.part, role: f.role, primary: f.pm ? [f.pm] : [], mode: f.mode, inc: f.inc, range: [+f.lo, +f.hi], rest: +f.rest, unilateral: f.uni === '1', compound: f.compound === '1' });
+    const x = T.createCustomExercise(st, { name: f.name, part: partOfRole(f.role), role: f.role, primary: f.pm ? [f.pm] : [], mode: f.mode, inc: f.inc, range: [+f.lo, +f.hi], rest: +f.rest, unilateral: f.uni === '1', compound: f.compound === '1' });
     return T.addExercise(st, x.id);
   }, (e) => `${e.name} 추가`);
 }
@@ -846,7 +854,7 @@ async function editHistory(id) {
   if (!h) return;
   const r = await sheet(`<h3>기록 수정</h3>
     <div class="grid2"><label class="field">날짜<input type="date" name="date" value="${esc(h.date)}"></label>
-    <label class="field">부위<select name="part">${['push', 'pull', 'lower', 'core'].map((p) => `<option value="${p}"${p === h.part ? ' selected' : ''}>${PART_LABEL[p]}</option>`).join('')}</select></label>
+    <label class="field">부위<select name="part">${['push', 'pull', 'lower', 'core', ...(h.source === 'pt' ? [] : ['full'])].map((p) => `<option value="${p}"${p === h.part ? ' selected' : ''}>${PART_LABEL[p]}</option>`).join('')}</select></label>
     <label class="field">운동 시간(분)<input type="number" name="min" min="0" max="600" inputmode="numeric" enterkeyhint="done" placeholder="모름" value="${h.durationSec ? Math.round(h.durationSec / 60) : ''}"></label></div>
     ${h.source === 'pt' ? '' : `<label class="setting" style="margin-top:8px"><span>가볍게 한 날 (다음 무게 처방에 쓰지 않음)</span><input type="checkbox" name="light"${h.light ? ' checked' : ''}></label>`}
     ${h.source === 'pt' && EMPHASIS[h.part] ? `<label class="field" style="margin-top:8px">주로 한 부위<select name="emph"><option value="">골고루</option>${EMPHASIS[h.part].map((x) => `<option value="${x.id}"${h.emphasis === x.id ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>` : ''}

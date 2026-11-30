@@ -1019,3 +1019,25 @@ test('홈 추천 카드와 세션 머리에 한쪽 색 줄이 없고, 추천 카
   await startPart(page, 'Pull');
   expect(await oneSided(page.getByTestId('session-head'))).toBe(false);
 });
+
+test('전신: 부위에서 전신을 고르면 하체, 밀기, 당기기를 한 종목씩 짜고, 끝내면 기록에 전신 한 줄과 부위별 주간 세트가 남는다 (정책 25절)', async ({ page }) => {
+  await page.getByRole('button', { name: /부위 직접 선택|다른 부위 고르기/ }).click();
+  await expect(sheet(page).locator('.pick[data-k="part"] .chip[data-v="full"]')).toHaveText(/전신/);
+  await fillStart(page, { part: 'full', minutes: 30 });
+  await expect(page.getByTestId('session-head')).toContainText('전신');
+  const s0 = (await st(page)).session;
+  expect(s0.part).toBe('full');
+  expect(new Set(s0.exercises.slice(0, 3).map((e) => e.part))).toEqual(new Set(['lower', 'push', 'pull']));
+  const pull = s0.exercises.find((e) => e.part === 'pull' && e.loadMode === 'bodyweight');
+  await card(page, pull.exerciseId).getByRole('button', { name: '계획대로 완료' }).click();
+  await page.locator('[data-action="finish"]').first().click();
+  await sheet(page).getByRole('button', { name: '확인' }).click();
+  const s1 = await st(page);
+  const h = s1.history.at(-1);
+  expect(h.part).toBe('full');
+  expect(s1.performance.filter((p) => p.sessionId === h.id).map((p) => p.part)).toEqual(['pull']);
+  await expect(page.getByTestId('rec-title')).toContainText('전신 완료');
+  await page.locator('#tabs').getByRole('button', { name: '기록' }).click();
+  await expect(page.locator('.hist-item').first()).toContainText('전신');
+  await expect(page.locator('.source').first()).toContainText('Pull 2');
+});

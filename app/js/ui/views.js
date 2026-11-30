@@ -1,7 +1,7 @@
 // 상태 → HTML. 이벤트는 data-action 속성으로만 연결한다 (main.js 의 actions 가 위임 처리).
 import { esc, escText, iconSvg, nw, joinMeta } from './dom.js';
-import { PART_LABEL, PART_MUSCLES, LOAD_MODES, EQUIPMENT, MUSCLE_LABEL, MUSCLE_BUDGET, ALL_CATALOG, catalogById, slotName, EMPHASIS, hasEquipment, isStretch } from '../core/catalog.js';
-import { recommendPart, explainRecommendation, keptMains, josa, daysSince, muscleSets, missingCoreSlots, effectiveCheck, checkConfirmed, todaysHistory } from '../core/plan.js';
+import { PART_LABEL, PART_MUSCLES, FULL_PARTS, LOAD_MODES, EQUIPMENT, MUSCLE_LABEL, MUSCLE_BUDGET, ALL_CATALOG, catalogById, slotName, EMPHASIS, hasEquipment, isStretch } from '../core/catalog.js';
+import { recommendPart, explainRecommendation, keptMains, josa, daysSince, muscleSets, missingCoreSlots, effectiveCheck, checkConfirmed, todaysHistory, sessionParts, partSetsOf } from '../core/plan.js';
 import { countWorkSets, timerSeconds, findWeightPending } from '../core/session.js';
 import { noticePlan } from '../core/notice.js';
 import { phaseLabel } from './hold.js';
@@ -20,6 +20,8 @@ const MODE_LABEL = Object.fromEntries(LOAD_MODES);
 // 0kg 를 '빈 기구'로 읽는 방식 (원판을 하나도 안 꽂은 상태)
 export const EMPTY_OK = ['machine', 'per_side', 'plates'];
 const PART_OPTS = ['push', 'pull', 'lower', 'core'];
+// 시작 시트에서 고르는 세션 종류. 전신은 부위가 아니라서 최근 부위 칸(PART_OPTS)에는 없다(정책 25절).
+const PICK_PARTS = [...PART_OPTS, 'full'];
 const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`;
 const slotLabel = slotName;
 
@@ -82,7 +84,8 @@ export function renderToday(state, ui, now = new Date()) {
 // 홈 카드 오른쪽 근육 지도: 부위를 한쪽 색 줄 대신 그 부위가 쓰는 근육으로 보여 준다(2026-11-02 사용자 지적).
 // 코어는 근육 예산 표(PART_MUSCLES)에 없어서 따로 둔다.
 function heroMap(parts) {
-  const ms = [...new Set(parts.flatMap((p) => (p === 'core' ? ['core'] : PART_MUSCLES[p] || [])))];
+  const muscles = (p) => (p === 'core' ? ['core'] : p === 'full' ? FULL_PARTS.flatMap((x) => PART_MUSCLES[x]) : PART_MUSCLES[p] || []);
+  const ms = [...new Set(parts.flatMap(muscles))];
   if (!ms.length) return '';
   return `<div class="hero-map" data-testid="hero-map">${bodyMap({ primary: ms }, { label: `${parts.map((p) => PART_LABEL[p]).join(', ')} 근육` })}</div>`;
 }
@@ -116,8 +119,8 @@ export function startSheetHtml(state, { part = null, rec = null, home = false, e
   const ok = checkConfirmed(state, now);
   const chips = (k, list, cur, { required = false } = {}) => `<div class="pick" data-k="${k}"${required ? ' data-required="1"' : ''}>${list.map(([v, l, hint]) => `<button type="button" class="chip${cur !== null && String(v) === String(cur) ? ' on' : ''}" data-v="${esc(v)}" aria-pressed="${cur !== null && String(v) === String(cur)}">${esc(l)}${hint ? `<small>${esc(hint)}</small>` : ''}</button>`).join('')}</div>`;
   const val = (k) => (ok.includes(k) ? c[k] : null);
-  const doneParts = extra ? new Set(todaysHistory(state, now).map((h) => h.part)) : new Set();
-  const parts = PART_OPTS.map((p) => [p, PART_LABEL[p], p === rec ? '추천' : doneParts.has(p) ? '오늘 함' : '']);
+  const doneParts = extra ? new Set(todaysHistory(state, now).flatMap((h) => [h.part, ...sessionParts(state, h)])) : new Set();
+  const parts = PICK_PARTS.map((p) => [p, PART_LABEL[p], p === rec ? '추천' : doneParts.has(p) ? '오늘 함' : '']);
   const last = state.history.length && (!ok.includes('minutes') || !ok.includes('intensity')) ? `<div class="tiny" style="margin-top:4px">지난번: ${c.minutes}분, ${INTENSITY[c.intensity]}</div>` : '';
   return `<div class="startform">
     <h3>${replan ? '오늘 설정 바꾸기' : extra ? '추가 운동 설정' : '오늘 운동 설정'}</h3>
@@ -459,7 +462,9 @@ export function renderRecords(state, ui, now = new Date()) {
     const m = new Date(d); m.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     const k = localISODate(m);
     weeks[k] ??= { push: 0, pull: 0, lower: 0, core: 0, sessions: 0 };
-    weeks[k][h.part] += Number(h.workSets) || 0; weeks[k].sessions++;
+    // 전신 세션은 운동 기록의 부위대로 나눠 센다(정책 25절). 세트 수를 모르는 PT 는 지금처럼 0 으로 둔다.
+    for (const p of PART_OPTS) weeks[k][p] += h.part === 'full' ? partSetsOf(state, h, p) : h.part === p ? Number(h.workSets) || 0 : 0;
+    weeks[k].sessions++;
   }
   const weekHtml = Object.keys(weeks).sort().reverse().map((k) => { const w = weeks[k]; return `<div class="source"><b>${k} 주</b><div class="small">${joinMeta([`세션 ${w.sessions}회`, `Push ${w.push}`, `Pull ${w.pull}`, `Lower ${w.lower}`, `Core ${w.core}세트`])}</div></div>`; }).join('') || '<div class="small">최근 4주 기록 없음</div>';
   const backupDays = state.lastBackup ? Math.floor((now.getTime() - new Date(state.lastBackup).getTime()) / 86400000) : null;
