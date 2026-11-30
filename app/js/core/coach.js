@@ -115,9 +115,10 @@ export const LIGHT = { ratio: 0.85, share: 0.5 };
 // 시작할 때 고른 가벼운 날(회복) 처방: 평소 처방 무게의 65%, 운동마다 2세트, 목표 반복은 범위 하한(4회 이상 남김).
 export const RECOVERY = { pct: 0.65, sets: 2, rir: 4 };
 
-// 오늘 할 부위의 근육통이 '꽤 있음'(2) 이상이면 시작할 때 가벼운 날을 제안한다. core 는 묻지 않는다.
+// 오늘 할 부위의 근육통이 '꽤 있음'(2) 이상이면 시작할 때 가벼운 날을 제안한다. core 는 묻지 않는다. 전신은 상체와 하체 중 더 아픈 쪽.
 export function recoverySuggested(check, part) {
-  const d = part === 'lower' ? check?.lowerDoms : ['push', 'pull'].includes(part) ? check?.upperDoms : 0;
+  const d = part === 'full' ? Math.max(Number(check?.lowerDoms) || 0, Number(check?.upperDoms) || 0)
+    : part === 'lower' ? check?.lowerDoms : ['push', 'pull'].includes(part) ? check?.upperDoms : 0;
   return Number(d) >= 2;
 }
 

@@ -97,7 +97,7 @@ export function makeEntry(state, exerciseId, { slot = null, setCount = null, war
   const pattern = recovery ? null : learnedWarmups(state, p.id);
   const level = recovery ? 'none' : pattern ? 'learned' : warmupLevel ?? (p.compound ? 'short' : 'none');
   const entry = {
-    uid: newId('x'), exerciseId: p.id, name: p.name, slot: sl, role: p.role,
+    uid: newId('x'), exerciseId: p.id, name: p.name, part: p.part, slot: sl, role: p.role,
     ...gripMuscles(p.id, grip, p), ...(grip ? { grip } : {}),
     range: [...p.range], rest: p.rest, restToday: null, increment: p.inc, start: p.start || 0, ...(p.ladder ? { ladder: p.ladder } : {}), loadMode: p.mode,
     unilateral: p.unilateral, compound: p.compound, measure: p.measure, equipment: p.equipment,
@@ -293,7 +293,7 @@ export function recalcEstimate(state) {
   if (!s) return [];
   const changed = applyOrderContext(state);
   const f = firstCompoundUid(s);
-  s.estimatedMinutes = Math.round(s.exercises.reduce((a, e) => a + estimateMinutes({ compound: e.compound, rest: e.restToday ?? e.rest, role: e.role, range: e.range, unilateral: e.unilateral, measure: e.measure, part: s.part }, e.sets.filter((z) => z.type !== 'warmup').length, e.uid === f), 0));
+  s.estimatedMinutes = Math.round(s.exercises.reduce((a, e) => a + estimateMinutes({ compound: e.compound, rest: e.restToday ?? e.rest, role: e.role, range: e.range, unilateral: e.unilateral, measure: e.measure, part: s.part === 'full' ? e.part || s.part : s.part }, e.sets.filter((z) => z.type !== 'warmup').length, e.uid === f), 0));
   return changed;
 }
 
@@ -808,12 +808,14 @@ export function finishSession(state, { now = new Date(), light = false, lightExe
   const duration = activeDurationSec(s, now);
   const work = countWorkSets(s);
   const ord = actualOrder(s.exercises.map((e) => ({ key: e.uid, primary: e.primary, secondary: e.secondary, sets: e.sets })));
+  // 전신 세션의 운동 기록은 운동마다 원래 부위로 남긴다. 부위별 처방 로테이션, 주간 세트, 지난 날짜가 그 기록을 읽는다(정책 25절).
+  const partOf = (e) => (s.part === 'full' ? e.part || profileFor(state, e.exerciseId)?.part || 'push' : s.part);
   for (const e of s.exercises) {
     const done = e.sets.filter((z) => z.done);
     if (!done.length) continue;
     const o = ord.get(e.uid);
     state.performance.push({
-      sessionId: s.id, date: s.date, part: s.part, exerciseId: e.exerciseId, name: e.name, slot: e.slot,
+      sessionId: s.id, date: s.date, part: partOf(e), exerciseId: e.exerciseId, name: e.name, slot: e.slot,
       loadMode: e.loadMode, increment: e.increment, measure: e.measure, unilateral: e.unilateral,
       range: [...e.range], primary: [...e.primary], secondary: [...e.secondary],
       sets: structuredClone(done), effort: e.effort, memo: e.memo,
@@ -848,10 +850,12 @@ export function updateHistoryDate(state, historyId, date) {
 export function updateHistoryPart(state, historyId, part) {
   const h = state.history.find((x) => x.id === historyId);
   need(h, 'no_history', '기록을 찾을 수 없습니다.');
-  need(['push', 'pull', 'lower', 'core'].includes(part), 'bad_part', part);
+  need(['push', 'pull', 'lower', 'core', 'full'].includes(part), 'bad_part', part);
   h.part = part;
   if (h.emphasis) h.emphasis = validEmphasis(part, h.emphasis);
-  state.performance.forEach((p) => { if (p.sessionId === historyId) p.part = part; });
+  // 전신으로 바꾸면 운동 기록은 운동마다 원래 부위로 돌린다(정책 25절). 다른 부위로 바꾸면 지금처럼 모두 그 부위로.
+  const partOf = (p) => (part === 'full' ? profileFor(state, p.exerciseId)?.part || p.part : part);
+  state.performance.forEach((p) => { if (p.sessionId === historyId) p.part = partOf(p); });
 }
 
 // 지난 기록을 가볍게 한 날로 표시하거나 푼다. 그 세션의 운동 기록에도 같이 적어 처방이 건너뛰게 한다.

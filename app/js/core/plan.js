@@ -1,5 +1,5 @@
 // 부위 추천과 세션 계획. v9 규칙을 옮기되 전역 상태 대신 state 와 now 를 인자로 받는다.
-import { DB, EMPHASIS, EMPHASIS_ALTERNATE, CORE_SLOTS, OPTIONAL_SLOTS, EMPHASIS_SLOTS, SECOND_SLOTS, SESSION_ORDER, SLOT_COMPAT, MUSCLE_BUDGET, PART_MUSCLES, catalogById, hasEquipment, emphasisMuscles, STRETCH_PARTS, isStretch } from './catalog.js';
+import { DB, EMPHASIS, EMPHASIS_ALTERNATE, CORE_SLOTS, OPTIONAL_SLOTS, EMPHASIS_SLOTS, SECOND_SLOTS, SESSION_ORDER, SLOT_COMPAT, MUSCLE_BUDGET, PART_MUSCLES, FULL_PARTS, catalogById, hasEquipment, emphasisMuscles, STRETCH_PARTS, isStretch } from './catalog.js';
 import { HOLD } from './hold.js';
 import { profileFor } from './coach.js';
 import { parseDateLocal, endOfDay, localISODate } from './util.js';
@@ -138,8 +138,21 @@ function partNeed(state, part, now) {
   return ms.length ? ms.reduce((a, m) => a + muscleNeed(state, m, now), 0) / ms.length : 0;
 }
 
+// 기록 하나가 다룬 부위. 전신 세션(part 'full')은 운동 기록마다 원래 부위가 남아 있어서 그 부위들을 돌려준다(정책 25절).
+export function sessionParts(state, h) {
+  if (h.part !== 'full') return [h.part];
+  return [...new Set((state.performance || []).filter((p) => p.sessionId === h.id && p.part !== 'full').map((p) => p.part))];
+}
+
+// 기록 하나가 그 부위에 준 세트. 전신 세션은 그 부위 운동의 본세트를 센다(스트레칭 제외).
+export function partSetsOf(state, h, part) {
+  if (h.part === part) return h.volumeUnknown ? typicalSets(state, part) : Number.isFinite(+h.workSets) ? +h.workSets : 0;
+  if (h.part !== 'full') return 0;
+  return (state.performance || []).filter((p) => p.sessionId === h.id && p.part === part && p.slot !== 'stretch').reduce((a, p) => a + mainSetCount(p), 0);
+}
+
 export function daysSince(state, part, now = new Date()) {
-  const xs = state.history.filter((h) => h.part === part).map((h) => parseDateLocal(h.date)).filter((d) => d && d.getTime() <= endOfDay(now));
+  const xs = state.history.filter((h) => sessionParts(state, h).includes(part)).map((h) => parseDateLocal(h.date)).filter((d) => d && d.getTime() <= endOfDay(now));
   if (!xs.length) return 99;
   const last = Math.max(...xs.map((d) => d.getTime()));
   return Math.max(0, Math.floor((now.getTime() - last) / DAY));
@@ -153,12 +166,11 @@ export function typicalSets(state, part) {
 }
 
 export function weeklySets(state, part, now = new Date()) {
-  return state.history.filter((h) => h.part === part && inWindow(h.date, now, 7))
-    .reduce((a, h) => a + (h.volumeUnknown ? typicalSets(state, part) : Number.isFinite(+h.workSets) ? +h.workSets : 0), 0);
+  return state.history.filter((h) => inWindow(h.date, now, 7)).reduce((a, h) => a + partSetsOf(state, h, part), 0);
 }
 
 function sessionsWithin(state, part, hours, now) {
-  return state.history.filter((h) => { const d = parseDateLocal(h.date); return h.part === part && d && d.getTime() >= now.getTime() - hours * 3600000 && d.getTime() <= endOfDay(now); }).length;
+  return state.history.filter((h) => { const d = parseDateLocal(h.date); return sessionParts(state, h).includes(part) && d && d.getTime() >= now.getTime() - hours * 3600000 && d.getTime() <= endOfDay(now); }).length;
 }
 
 function recentPT(state, part, now) {
@@ -198,7 +210,7 @@ export function recommendPart(state, now = new Date(), { extra = false } = {}) {
   const doneToday = todaysHistory(state, now);
   const ptToday = doneToday.some((h) => h.source === 'pt');
   // 추가 운동은 오늘 한 부위를 어느 경로에서도 다시 권하지 않는다 (2026-10-04: 일요일 Core 를 마쳐도 "추가로 Core"가 떴다).
-  const doneParts = new Set(doneToday.map((h) => h.part));
+  const doneParts = new Set(doneToday.flatMap((h) => sessionParts(state, h)));
   const noRepeat = (r) => (extra && doneParts.has(r.part)
     ? { part: 'rest', confidence: '높음', why: `오늘 ${r.part.toUpperCase()}는 이미 했습니다. ${r.home ? '집에서 더 할 운동은 없습니다.' : '추가로 할 부위가 없습니다.'}`, detail: [...(r.detail || []), `${r.part.toUpperCase()}: 오늘 이미 함`] }
     : r);
@@ -235,7 +247,7 @@ export function recommendPart(state, now = new Date(), { extra = false } = {}) {
   }
   const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
   if (ranked[0][1] <= -900) return { part: 'rest', confidence: '높음', why: '지금 근육통/통증 조건에서는 웨이트 세션을 추천하지 않습니다.', detail };
-  const part = ranked[0][0], gap = ranked[0][1] - ranked[1][1], n = state.history.filter((h) => h.part === part).length;
+  const part = ranked[0][0], gap = ranked[0][1] - ranked[1][1], n = state.history.filter((h) => sessionParts(state, h).includes(part)).length;
   return { part, score, detail, confidence: n >= 3 && gap > 1.5 ? '높음' : n >= 1 ? '보통' : '낮음', why: `회복 조건을 먼저 보고, 최근 간격·PT·주간 세트·근육별 부족분을 합쳐 ${part.toUpperCase()}를 골랐습니다.` };
 }
 
@@ -314,11 +326,84 @@ export function adjustedSetCount(state, profile, part, minutes, slot, now = new 
   return Math.max(2, Math.min(4, n));
 }
 
+// 전신 날 (정책 25절, 2026-11-30 사용자 결정). 11/30 하체를 먼저 다 하고 가슴을 하려다 하체에서 힘이 다 빠져 상체를 거의 못 했다.
+// 하체, 밀기, 당기기마다 첫 핵심 자리에서 한 종목씩 2세트. 이번 주에 가장 덜 한 부위(근육 부족분 평균)가 먼저 온다.
+// 남는 시간에는 보조 운동을 2세트씩 더한다. 부위를 같은 순서로 돌아가며 하나씩 고르고, 그 부위 안에서는 이번 주 세트가
+// 가장 모자란 근육의 운동을 고른다. 부족분만 보면 한 부위로 몰린다(11/30 실기록: 하체 보조만 세 개). 하체 복합 운동은 한 종목만이라
+// 하체 보조는 무릎이나 엉덩이만 쓰는 자리(레그컬, 레그 익스텐션, 어브덕션)에서만 고른다.
+// 종목 상한을 채우고도 시간이 남으면 세트를 3개까지 늘린다(known-issues 21). 상체 핵심, 보조, 하체 핵심 순서라 하체는 가장 나중에 늘어난다.
+export const FULL_EXTRA_SLOTS = {
+  lower: ['hamstring', 'secondary_lower', 'glute_med'],
+  push: ['vertical_push', 'lateral_delt', 'triceps', 'chest_isolation'],
+  pull: ['horizontal_pull', 'rear_delt', 'biceps'],
+};
+export const FULL_SETS = { base: 2, max: 3 };
+
+function buildFullPlan(state, minutes, now, where) {
+  const used = new Set(), planned = [];
+  const order = [...FULL_PARTS].sort((a, b) => partNeed(state, b, now) - partNeed(state, a, now));
+  for (const part of order) {
+    const slot = CORE_SLOTS[part][0];
+    const e = chooseForSlot(state, part, slot, used, now, where);
+    if (!e) continue;
+    planned.push({ p: e, slot, part, main: true, sets: FULL_SETS.base });
+    used.add(e.id);
+  }
+  const firstCompoundIdx = () => planned.findIndex((x) => x.p.compound);
+  const total = () => { const f = firstCompoundIdx(); return planned.reduce((a, x, i) => a + estimateMinutes(x.p, x.sets, i === f), 0); };
+  const budget = minutes * 1.06;
+  let est = total();
+  const maxCount = minutes <= 30 ? 4 : minutes <= 45 ? 5 : minutes <= 60 ? 6 : minutes <= 75 ? 7 : 8;
+  const extra = {};
+  for (const x of planned) addPlannedSets(extra, x.p, x.sets);
+  const recent = new Set(FULL_PARTS.flatMap((part) => [...lastSessionExercises(state, part, now)]));
+  const sel = { ...where, extra, recent };
+  let open = order.flatMap((part) => FULL_EXTRA_SLOTS[part].map((slot) => ({ part, slot })));
+  // 한 바퀴를 도는 동안 아무것도 더하지 못하면 멈춘다. 고른 자리는 넣든 못 넣든 닫으므로 반복은 끝난다.
+  for (let turn = 0, misses = 0; open.length && planned.length < maxCount && misses < order.length; turn++) {
+    const part = order[turn % order.length];
+    const provisional = new Set(used);
+    let best = null;
+    for (const o of open.filter((x) => x.part === part)) {
+      const e = chooseForSlot(state, part, o.slot, provisional, now, sel);
+      if (!e || (part === 'lower' && e.compound)) continue;
+      const score = slotScore(state, e, now, sel) + (e.role === o.slot ? 5 : 0);
+      if (!best || score > best.score) best = { p: e, slot: o.slot, score };
+      provisional.add(e.id);
+    }
+    if (!best) { misses++; continue; }
+    open = open.filter((x) => !(x.part === part && x.slot === best.slot));
+    const cost = estimateMinutes(best.p, FULL_SETS.base, false);
+    if (est + cost > budget) { misses++; continue; }
+    planned.push({ p: best.p, slot: best.slot, part, main: false, sets: FULL_SETS.base });
+    used.add(best.p.id);
+    addPlannedSets(extra, best.p, FULL_SETS.base);
+    est += cost;
+    misses = 0;
+  }
+  const growOrder = [...planned.filter((x) => x.main && x.part !== 'lower'), ...planned.filter((x) => !x.main), ...planned.filter((x) => x.main && x.part === 'lower')];
+  for (const x of growOrder) {
+    if (est >= minutes * 0.9) break;
+    if (x.sets >= FULL_SETS.max) continue;
+    x.sets++;
+    const next = total();
+    if (next > budget) { x.sets--; continue; }
+    est = next;
+  }
+  const f = firstCompoundIdx();
+  return {
+    planned: planned.map((x, i) => ({ id: x.p.id, slot: x.slot, sets: x.sets, warmupLevel: i === f ? 'full' : x.p.compound ? 'short' : 'none' })),
+    estimatedMinutes: Math.round(total()),
+    emphasisHits: [],
+  };
+}
+
 // 반환: { planned: [{ id, slot, sets, warmupLevel }], estimatedMinutes, emphasisHits }
 // emphasisHits: 강조 근육 운동 이름들. 0개나 1개면 종목을 늘리지 못했다고 미리보기에서 안내한다.
 // where.emphasis: 오늘 강조할 근육 목록. 강조 운동은 앞으로 오고 세트 +1, 나머지 핵심은 2세트(유지),
 // 보조 자리는 강조 근육 운동이 먼저(같은 역할의 두 번째 운동도 허용).
 export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
+  if (part === 'full') return buildFullPlan(state, minutes, now, where);
   const used = new Set(), planned = [];
   const emph = new Set(where.emphasis || []);
   // focus: 주로 쓰는 근육(스쿼트류는 대퇴사두). 없으면 primary. 엉덩이 강조가 스쿼트 강조가 되지 않게 한다.
@@ -408,10 +493,12 @@ export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
 }
 
 // 교체 후보: 같은 슬롯 먼저, 그다음 같은 부위의 다른 역할. 현재 세션 중복 제외.
+// 전신 세션은 바꾸려는 운동의 원래 부위에서 고른다.
 export function replacementCandidates(state, entry, now = new Date()) {
   const s = state.session;
   const used = new Set(s.exercises.filter((e) => e.uid !== entry.uid).map((e) => e.exerciseId));
-  return partPool(state, s.part)
+  const part = s.part === 'full' ? entry.part || profileFor(state, entry.exerciseId)?.part || 'push' : s.part;
+  return partPool(state, part)
     .filter((x) => x.id !== entry.exerciseId && isAvailable(state, x) && !used.has(x.id) && isStretch(x) === isStretch(entry))
     .map((x) => ({ ...x, sameSlot: supportsSlot(x, entry.slot) }))
     .sort((a, b) => (b.sameSlot - a.sameSlot) || ((b.role === entry.slot) - (a.role === entry.slot)) || (optionNeedScore(state, b, now) - optionNeedScore(state, a, now)) || (b.priority - a.priority));

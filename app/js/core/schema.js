@@ -1,5 +1,5 @@
 // v10 상태 구조. 네 계층: 카탈로그(catalog.js) / prefs / session / history+performance.
-import { EQUIPMENT, PARTS, catalogByName, RETIRED_IDS } from './catalog.js';
+import { EQUIPMENT, SESSION_PARTS, catalogByName, RETIRED_IDS } from './catalog.js';
 import { parseDateLocal, toNum } from './util.js';
 import { actualOrder } from './order.js';
 
@@ -70,7 +70,7 @@ export function normalizeState(src) {
   // 예전에 '장비 불필요'로 저장된 기구 운동은 헬스장 기구로 바로잡는다 (session.js customEquipment 와 같은 규칙)
   n.customExercises = (Array.isArray(x.customExercises) ? x.customExercises : [])
     .map((c) => (c && c.equipment === 'none' && c.mode && c.mode !== 'bodyweight' ? { ...c, equipment: 'gym' } : c));
-  n.history = Array.isArray(x.history) ? x.history.filter((h) => h && PARTS.includes(h.part) && parseDateLocal(h.date)) : [];
+  n.history = Array.isArray(x.history) ? x.history.filter((h) => h && SESSION_PARTS.includes(h.part) && parseDateLocal(h.date)) : [];
   n.performance = Array.isArray(x.performance)
     ? x.performance.filter((p) => p && parseDateLocal(p.date) && Array.isArray(p.sets)).map((p) => ({ ...p, sets: p.sets.map(normalizeSet) }))
     : [];

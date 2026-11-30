@@ -2,7 +2,11 @@
 // v9 DB 를 옮기면서 바꾼 점: 어깨 프레스 주동근 shoulder → front_delt, Core 3슬롯 구성, 기록 호환용 aliases.
 
 export const PARTS = ['push', 'pull', 'lower', 'core'];
-export const PART_LABEL = { push: 'Push', pull: 'Pull', lower: 'Lower', core: 'Core' };
+// 전신(full): 한 세션에 하체, 밀기, 당기기의 핵심 운동을 한 종목씩 한다(정책 25절, 2026-11-30 사용자 결정).
+// 운동 부위가 아니라 세션 종류라서 PARTS 에 넣지 않는다. 운동 기록(performance)은 운동마다 원래 부위로 남는다.
+export const FULL_PARTS = ['lower', 'push', 'pull'];
+export const SESSION_PARTS = [...PARTS, 'full'];
+export const PART_LABEL = { push: 'Push', pull: 'Pull', lower: 'Lower', core: 'Core', full: '전신' };
 
 export const LOAD_MODES = [
   // plates: 원판식 머신(레그프레스 등). 양쪽 원판을 더한 값이고 기구 자체 무게는 넣지 않는다(공중량은 알 수 없음).
