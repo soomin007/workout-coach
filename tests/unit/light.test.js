@@ -30,6 +30,18 @@ test('표시가 없으면 지금처럼 직전 기록 기준 (27.5kg 상한 달�
   assert.ok(rx.weight < 50);
 });
 
+test('가볍게 낮춘 무게에서도 더 못 할 때까지 갔으면 그 기록에서 잇는다 (11/30 불가리안 16kg × 12회, 남은 반복 0)', () => {
+  const s = freshState();
+  s.settings.goal = 'endurance';
+  s.performance.push(rec('s1', '2026-11-09', 'bulgarian', [set(20, 11), set(20, 11, 2)], { part: 'lower', range: [8, 10] }));
+  s.performance.push(rec('s2', '2026-11-30', 'bulgarian', [set(16, 12), set(16, 12, 0)], { part: 'lower', range: [12, 15], light: true, effort: 'hard' }));
+  const rx = prescribeForOrder(profileFor(s, 'bulgarian'), s, 0);
+  assert.ok(rx.weight <= 16, `${rx.weight}kg`);
+  // 여유가 남은 가벼운 기록은 지금처럼 건너뛰고 11/9 기록에서 잇는다
+  s.performance[1].sets = [set(16, 12), set(16, 12, 3)];
+  assert.ok(prescribeForOrder(profileFor(s, 'bulgarian'), s, 0).weight > 16);
+});
+
 test('가벼운 기록밖에 없으면 그것이라도 쓴다', () => {
   const s = freshState();
   s.performance.push(rec('s2', '2026-10-09', 'lat', [set(27.5, 10)], { light: true }));

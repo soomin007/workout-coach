@@ -145,8 +145,19 @@ export function easyRx(profile, rx) {
   return { ...rx, weight: w, usual: rx.weight, kind: 'easy', note: `강도 가볍게: 평소대로라면 ${rx.weight}kg × ${rx.reps}${u}인데, 오늘은 한 단계 낮춘 ${w}kg로 ${rx.reps}${u}. 반복 목표는 그대로라 여유가 더 남습니다.` };
 }
 
+// 가볍게 한 기록(light)은 처방에서 건너뛴다(정책 16절). 다만 낮춘 무게에서도 더 못 할 때까지 갔거나(남은 반복 0)
+// 그때 목표 하한에 못 미쳤으면, 선택으로 낮춘 날이 아니라 그날 낸 힘을 잰 기록이라 평소 기록으로 읽는다.
+// 11/30 불가리안: '가볍게' 16kg × 12회의 마지막 세트가 남은 반복 0이었는데, 건너뛰자 다음 처방이 18kg × 12회로 올라갔다.
+export function lightButMaxed(p) {
+  if (!p?.light) return false;
+  const main = (p.sets || []).filter((z) => z.done && z.type === 'main' && setReps(z) !== null);
+  const lo = Array.isArray(p.range) ? p.range[0] : null;
+  return main.some((z) => z.rir === 0) || (lo !== null && main.some((z) => setReps(z) < lo));
+}
+const usualRecord = (p) => !p.light || lightButMaxed(p);
+
 export function preferNormal(xs) {
-  const n = xs.filter((p) => !p.light);
+  const n = xs.filter(usualRecord);
   return n.length ? n : xs;
 }
 
@@ -165,7 +176,8 @@ export function lighterThanUsual(state, session = state.session) {
     if (e.heavy || e.loadMode === 'assist' || e.loadMode === 'bodyweight') continue;
     const now = topWeight(e.sets);
     if (now === null) continue;
-    const prev = recordsNewestFirst(state, e.exerciseId).find((p) => !p.light && !p.heavy && p.date <= session.date);
+    // 처방과 같은 기준(usualRecord)으로 비교한다. 다르면 처방대로 한 무게를 "평소보다 가볍다"고 물을 수 있다.
+    const prev = recordsNewestFirst(state, e.exerciseId).find((p) => usualRecord(p) && !p.heavy && p.date <= session.date);
     // 목표를 바꿔 반복 범위가 달라졌으면 무게가 내려간 것이 당연하다. 가벼운 날로 묻지 않는다(11/23 근지구력으로 바꾼 날).
     if (prev && rangeChanged(prev.range, e.range)) continue;
     const was = prev && topWeight(prev.sets);

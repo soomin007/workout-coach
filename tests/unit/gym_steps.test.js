@@ -171,6 +171,23 @@ test('직접 추가한 암 풀 다운은 스트레이트 암 풀다운(케이블
   assert.equal(prescribeForOrder(p, n, 0).weight, 40);
 });
 
+test('직접 추가한 케이블 해머컬은 카탈로그의 케이블 해머컬(그림, 하는 방법 있음)로 옮겨지고 30kg에서 잇는다 (11/24)', async () => {
+  const { isAvailable } = await import('../../app/js/core/plan.js');
+  const { guideFor } = await import('../../app/js/core/guide.js');
+  const s = freshState();
+  const cid = 'custom:케이블_해머컬:mwugk0ql';
+  s.customExercises.push({ id: cid, name: '케이블 해머컬', part: 'pull', role: 'biceps', primary: ['biceps'], secondary: ['brachialis'], sets: 3, range: [12, 15], rest: 75, inc: 5, mode: 'machine', priority: 50, equipment: 'gym' });
+  s.performance.push({ ...rec('2026-11-24', cid, [set(30, 12), set(30, 15)]), part: 'pull' });
+  const n = normalizeState(s);
+  assert.equal(n.customExercises.length, 0);
+  assert.equal(n.performance[0].exerciseId, 'cable_hammer');
+  const p = profileFor(n, 'cable_hammer');
+  assert.deepEqual([p.equipment, p.inc, p.start], ['cable', 5, 5]);
+  assert.equal(isAvailable(n, p, { home: true }), false);
+  assert.equal(prescribeForOrder(p, n, 0).weight, 30);
+  assert.equal(guideFor('cable_hammer').how.length, 3);
+});
+
 test('이지바 운동은 빈 바 10kg부터 5kg 단위 총중량, 이지바를 끄면 추천하지 않는다', async () => {
   const { isAvailable } = await import('../../app/js/core/plan.js');
   const s = freshState();

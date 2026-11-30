@@ -7,7 +7,8 @@ import { profileFor, lastPerformance, prescribe, warmupPlan } from '../../app/js
 import { buildPlan, recommendPart, effectiveCheck, checkConfirmed, isAvailable, keptMains } from '../../app/js/core/plan.js';
 import { localISODate as localISO } from '../../app/js/core/util.js';
 import { setCheck } from '../../app/js/core/session.js';
-import { CORE_SLOTS } from '../../app/js/core/catalog.js';
+import { CORE_SLOTS, ALL_CATALOG } from '../../app/js/core/catalog.js';
+import { guideFor } from '../../app/js/core/guide.js';
 
 const v7 = () => importAny(JSON.parse(readFileSync(new URL('../fixtures/v7_synthetic.json', import.meta.url), 'utf8'))).state;
 const rx = (state, id) => prescribe(profileFor(state, id), lastPerformance(state, id));
@@ -309,4 +310,17 @@ test('바이시클 크런치는 양쪽 합계라 목표를 짝수로 (10/11 메�
   const r = rx(s, 'bicycle_crunch');
   assert.equal(r.reps, 24);
   assert.match(r.note, /한쪽 12회씩/);
+});
+
+test('번갈아 하는 운동의 하는 방법은 처방처럼 한 번마다 1회로 센다 (11/29 숄더 탭 메모, known-issues 65)', () => {
+  const alt = ALL_CATALOG.filter((x) => x.alternating);
+  assert.ok(alt.length >= 3);
+  for (const x of alt) {
+    const how = guideFor(x.id).how.join(' ');
+    assert.match(how, /양쪽 한 번씩이 2회/, x.id);
+    assert.doesNotMatch(how, /양쪽 한 번이 1회/, x.id);
+  }
+  const s = freshState();
+  s.performance.push(perf('shoulder_tap', [[null, 18], [null, 18]], { part: 'core', effort: 'hard' }));
+  assert.match(rx(s, 'shoulder_tap').note, /18회, 한쪽 9회씩/);
 });

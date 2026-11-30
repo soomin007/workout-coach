@@ -116,7 +116,7 @@ test('일부 세트 완료 후 교체: 완료분은 기존 운동, 남은 세트
   await typeNumber(page, c.getByTestId('weight-0').locator('.val'), 8);
   await c.locator('[data-action="done"]').first().click();
   await menu(page, 'curl', '운동 변경');
-  await sheet(page).getByRole('button', { name: /해머컬/ }).click();
+  await sheet(page).getByRole('button', { name: /^해머컬/ }).click();
   await sheet(page).getByRole('button', { name: '이어서 하기' }).click();
   await expect(card(page, 'curl').locator('.set')).toHaveCount(1);
   await expect(card(page, 'hammer')).toBeVisible();
@@ -350,7 +350,7 @@ test('뒤로가기: 시트만 닫히고, 기록 탭이면 오늘 탭으로, 오�
 test('버튼으로 시트를 닫은 뒤 이어서 연 시트도 뒤로가기로 닫힌다', async ({ page }) => {
   await startPart(page, 'Pull');
   await menu(page, 'curl', '운동 변경');
-  await sheet(page).getByRole('button', { name: /해머컬/ }).click();
+  await sheet(page).getByRole('button', { name: /^해머컬/ }).click();
   await expect(card(page, 'hammer')).toBeVisible();
   await card(page, 'hammer').locator('[data-action="ex-menu"]').click();
   await expect(sheet(page)).toBeVisible();

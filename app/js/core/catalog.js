@@ -161,6 +161,9 @@ export const DB = {
     { id: 'db_rear', name: '덤벨 리버스 플라이', role: 'rear_delt', primary: ['rear_delt'], secondary: [], sets: 2, range: [12, 20], rest: 75, inc: 1, mode: 'per_dumbbell', priority: 76, equipment: 'dumbbell', why: '후면삼각근 대체' },
     { id: 'curl', name: '덤벨 바이셉 컬', role: 'biceps', primary: ['biceps'], secondary: [], sets: 2, range: [8, 12], rest: 75, inc: 2, mode: 'per_dumbbell', priority: 90, equipment: 'dumbbell', why: '이두 직접 볼륨' },
     { id: 'hammer', name: '해머컬', role: 'biceps_secondary', primary: ['biceps'], secondary: ['brachialis'], sets: 2, range: [10, 15], rest: 75, inc: 2, mode: 'per_dumbbell', priority: 78, equipment: 'dumbbell', why: '상완근/이두 보완' },
+    // 사용자가 직접 추가했던 '케이블 해머컬'(11/24)을 카탈로그로 옮겼다. 같은 이름의 직접 추가 운동과 기록은 adoptCatalog 가 이 id 로 옮긴다.
+    // 우선순위 70: 해머컬(78), 인클라인 덤벨 컬(74)보다 낮아 평소 구성은 그대로고, 교체 후보와 운동 추가로 고른다(정책 20절).
+    { id: 'cable_hammer', name: '케이블 해머컬', aliases: ['로프 해머컬', '케이블 로프 해머컬'], role: 'biceps_secondary', primary: ['biceps'], secondary: ['brachialis'], sets: 2, range: [10, 15], rest: 75, inc: 5, start: 5, mode: 'machine', priority: 70, equipment: 'cable', why: '로프를 엄지가 위로 오게 잡고 당겨 상완근과 이두를 함께 씁니다' },
     { id: 'incline_curl', name: '인클라인 덤벨 컬', role: 'biceps_secondary', primary: ['biceps'], secondary: [], sets: 2, range: [10, 15], rest: 75, inc: 2, mode: 'per_dumbbell', priority: 74, equipment: 'dumbbell_bench', why: '팔이 몸 뒤로 늘어진 자세에서 시작해 이두를 늘린 채 자극' },
     { id: 'ez_curl', name: '이지바 컬', role: 'biceps', primary: ['biceps'], secondary: [], sets: 2, range: [8, 12], rest: 75, inc: 5, start: 10, mode: 'total', priority: 76, equipment: 'ez_bar', why: '두 손으로 함께 드는 이두 운동. 굽은 바라 손목이 편하다' },
   ],
@@ -198,7 +201,7 @@ export const DB = {
     { id: 'hollow_hold', name: '할로우 홀드', role: 'core_anti_extension', primary: ['core'], secondary: [], sets: 3, range: [15, 40], measure: 'seconds', rest: 45, inc: 0, mode: 'bodyweight', priority: 95, equipment: 'none', why: '허리를 바닥에 붙인 채 몸을 바나나처럼 버티는 강한 항신전. 쉬운 버전이 데드버그' },
     { id: 'deadbug', name: '데드버그', role: 'core_anti_extension', primary: ['core'], secondary: [], sets: 3, range: [8, 12], rest: 45, inc: 0, mode: 'bodyweight', priority: 85, equipment: 'none', why: '허리를 바닥에 붙인 채 버티는 항신전 (할로우 홀드가 어려울 때)', cue: '허벅지만 뻐근하면 무릎을 더 굽히고 범위를 줄이기.' },
     { id: 'plank', name: '플랭크', role: 'core_anti_extension', primary: ['core'], secondary: [], sets: 3, range: [20, 45], measure: 'seconds', rest: 45, inc: 0, mode: 'bodyweight', priority: 80, equipment: 'none', why: '몸통 전면 버티기' },
-    { id: 'shoulder_tap', name: '플랭크 숄더 탭', role: 'core_anti_rotation', primary: ['core'], secondary: ['front_delt'], sets: 2, range: [10, 20], rest: 45, inc: 0, mode: 'bodyweight', priority: 100, equipment: 'none', alternating: true, why: '무릎을 대지 않는 항회전. 한 손을 뗄 때 몸통이 돌아가지 않게 버틴다. 양쪽을 합쳐 셉니다' },
+    { id: 'shoulder_tap', name: '플랭크 숄더 탭', role: 'core_anti_rotation', primary: ['core'], secondary: ['front_delt'], sets: 2, range: [10, 20], rest: 45, inc: 0, mode: 'bodyweight', priority: 100, equipment: 'none', alternating: true, why: '무릎을 대지 않는 항회전. 한 손을 뗄 때 몸통이 돌아가지 않게 버틴다. 양쪽을 합쳐 셉니다(18회 = 한쪽 9회씩)' },
     // kneeling: 무릎을 바닥에 대는 운동. 오늘 무릎 통증을 골랐으면 뺀다. 매트를 깔아도 무릎이 아팠다는 사용자 보고(2026-10-04)로 우선순위를 낮췄다.
     { id: 'bird_dog', name: '버드독', role: 'core_anti_rotation', primary: ['core'], secondary: [], sets: 2, range: [6, 10], rest: 45, inc: 0, mode: 'bodyweight', priority: 80, equipment: 'none', unilateral: true, kneeling: true, why: '골반 회전을 막는 항회전 (McGill 빅3)', cue: '뻗은 자세에서 2~3초 멈추기. 골반이 돌아가지 않게.' },
     { id: 'pallof', name: '팰로프 프레스', role: 'core_anti_rotation', primary: ['core'], secondary: [], sets: 2, range: [10, 12], rest: 45, inc: 5, start: 5, mode: 'machine', priority: 90, equipment: 'cable', unilateral: true, why: '케이블 당김에 버티는 항회전' },
