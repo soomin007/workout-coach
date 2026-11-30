@@ -3,7 +3,7 @@
 // 사용자 확인(confirm)은 전이를 부르기 전에 UI 에서 끝낸다 (known-issues #5).
 import { EMPHASIS, emphasisMuscles, isStretch } from './catalog.js';
 import { profileFor, prescribeForOrder, warmupPlan, heavyEligible, heavyPrescribe, backoffWeight, HEAVY, recoveryRx, RECOVERY, easyRx, bigJump, learnedWarmups } from './coach.js';
-import { buildPlan, autoEmphasis, adjustedSetCount, supportsSlot, replacementCandidates, missingCoreSlots, chooseForSlot, estimateMinutes, CHECK_DEFAULTS, CHECK_KEYS, checkConfirmed } from './plan.js';
+import { buildPlan, autoEmphasis, emphasisRest, adjustedSetCount, supportsSlot, replacementCandidates, missingCoreSlots, chooseForSlot, estimateMinutes, CHECK_DEFAULTS, CHECK_KEYS, checkConfirmed } from './plan.js';
 import { makeSet, setReps, EFFORT_RIR } from './schema.js';
 import { newId, localISODate, roundTo, parseDateLocal, snapW, stepW } from './util.js';
 import { plannedPrefatigue, actualOrder, fatigueClass } from './order.js';
@@ -176,13 +176,16 @@ export function createSession(state, { part, source = 'manual', date = null, ove
   // 코어도 고른 시간을 그대로 쓴다. v9 원본은 코어를 30분으로 잘라, 시간을 늘려도 늘 32분 언저리였다(11/1 메모).
   // 운동은 8종목에서 멈추고, 남는 시간은 스트레칭이 채운다(정책 22절).
   const minutes = c.minutes;
-  const plan = buildPlan(state, part, minutes, now, { home, avoid, emphasis: emphasisMuscles(part, emphasis) });
   const emph = emphasisMuscles(part, emphasis).length ? emphasis : null;
+  // 강조한 날 반대쪽 덜기 (정책 15절): 가슴 날은 어깨 프레스를 빼고, 반대쪽을 이번 주에 이미 했으면 그쪽을 모두 뺀다.
+  const rest = emphasisRest(state, part, emph, now);
+  const plan = buildPlan(state, part, minutes, now, { home, avoid, emphasis: emphasisMuscles(part, emph), skipSlots: rest.skipSlots });
+  const note = [emphasisNote(part, emph, plan.emphasisHits), rest.note].filter(Boolean).join(' ');
   state.session = {
     id: newId('s'), part, source, date: date || localISODate(now), minutes, intensity: c.intensity, ready: true,
     startedAt: now.getTime(), estimatedMinutes: plan.estimatedMinutes, note: '', overrideReason,
-    tempUnavailable: [], restTimer: null, timer: { running: false, start: null, elapsed: 0 }, home: !!home, emphasis: emph, emphasisWhy: emph && auto ? auto.why : '', emphasisNote: emphasisNote(part, emph, plan.emphasisHits), lastActivityAt: now.getTime(),
-    exercises: [], ...(recovery ? { recovery: true } : {}),
+    tempUnavailable: [], restTimer: null, timer: { running: false, start: null, elapsed: 0 }, home: !!home, emphasis: emph, emphasisWhy: emph && auto ? auto.why : '', emphasisNote: note, lastActivityAt: now.getTime(),
+    exercises: [], ...(recovery ? { recovery: true } : {}), ...(rest.skipSlots.length ? { skipSlots: rest.skipSlots } : {}),
   };
   state.session.exercises = plan.planned.map((x) => makeEntry(state, x.id, { slot: x.slot, setCount: x.sets, warmupLevel: x.warmupLevel, part, minutes }));
   // 근력 중심: 첫 번째로 적용할 수 있는 메인 복합 운동 하나만 무거운 날로.

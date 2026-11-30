@@ -837,6 +837,24 @@ test('시작 전 미리보기: 오늘 강조 부위 칩을 누르면 그 부위 
   expect((await st(page)).session.emphasis).toBe(null);
 });
 
+test('시작 전 미리보기: 가슴 칩은 어깨 프레스를 빼고, 이번 주 어깨 PT 가 있으면 어깨 운동을 모두 빼고 이유를 보인다 (정책 15절)', async ({ page }) => {
+  await startPart(page, 'Push', 45);
+  const chest = () => page.getByTestId('emphasis').getByRole('button', { name: '가슴' });
+  const slots = async () => (await st(page)).session.exercises.map((e) => e.slot);
+  const missing = page.locator('.warnbox', { hasText: '빠진 핵심 동작' });
+  await chest().click();
+  expect(await slots()).not.toContain('vertical_push');
+  expect(await slots()).toContain('lateral_delt');
+  await expect(missing).toHaveCount(0);
+  await expect(page.getByTestId('emphasis-note')).toHaveCount(0);
+  await page.evaluate(() => window.__store.commit((s) => { s.history.push({ id: 'pt1', date: '2026-09-28', part: 'push', source: 'pt', workSets: 0, volumeUnknown: true, emphasis: 'shoulder' }); }));
+  await chest().click();
+  await chest().click();
+  expect(await slots()).not.toContain('lateral_delt');
+  await expect(page.getByTestId('emphasis-note')).toHaveText(/^어깨는 9\/28.PT에서 했으니 오늘 계획에서 뺐습니다\.$/);
+  await expect(missing).toHaveCount(0);
+});
+
 test('운동 추가: 검색하고 여러 개를 골라 한 번에 추가한다', async ({ page }) => {
   await startPart(page, 'Pull', 60);
   const n0 = (await st(page)).session.exercises.length;

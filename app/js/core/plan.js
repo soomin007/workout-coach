@@ -1,5 +1,5 @@
 // 부위 추천과 세션 계획. v9 규칙을 옮기되 전역 상태 대신 state 와 now 를 인자로 받는다.
-import { DB, EMPHASIS, EMPHASIS_ALTERNATE, CORE_SLOTS, OPTIONAL_SLOTS, EMPHASIS_SLOTS, SECOND_SLOTS, SESSION_ORDER, SLOT_COMPAT, MUSCLE_BUDGET, PART_MUSCLES, FULL_PARTS, catalogById, hasEquipment, emphasisMuscles, STRETCH_PARTS, isStretch } from './catalog.js';
+import { DB, EMPHASIS, EMPHASIS_ALTERNATE, EMPHASIS_REST, PART_LABEL, CORE_SLOTS, OPTIONAL_SLOTS, EMPHASIS_SLOTS, SECOND_SLOTS, SESSION_ORDER, SLOT_COMPAT, MUSCLE_BUDGET, PART_MUSCLES, FULL_PARTS, catalogById, hasEquipment, emphasisMuscles, STRETCH_PARTS, isStretch } from './catalog.js';
 import { HOLD } from './hold.js';
 import { profileFor } from './coach.js';
 import { parseDateLocal, endOfDay, localISODate } from './util.js';
@@ -14,6 +14,9 @@ export const POLICY = {
   // PT 에서 강조를 고르면 세트의 이만큼을 강조 근육 몫으로 친다. 같은 강조로 앱이 짜는 세션을 재 보니
   // 강조 근육 몫이 0.16~0.71, 중앙값 0.48 이었다 (2026-10-26 실기록, 60분).
   ptEmphasisShare: 0.5,
+  // 근육을 지키는 데 드는 주간 세트: 예산(MUSCLE_BUDGET)의 이만큼. 강조한 날 반대쪽을 뺄지 정할 때 쓴다(정책 15절).
+  // Bickel 2011: 젊은 성인은 주 1회, 원래 양의 3분의 1(9분의 1도)로 32주 동안 근육 크기를 지켰다. RP 는 가슴 유지를 주 1회 4세트 안팎으로 본다.
+  maintenanceShare: 1 / 3,
 };
 
 const DAY = 86400000;
@@ -131,6 +134,47 @@ export function autoEmphasis(state, part, now = new Date()) {
   const need = (id) => { const ms = EMPHASIS[part].find((x) => x.id === id).muscles; return ms.reduce((a, m) => a + muscleNeed(state, m, now), 0) / ms.length; };
   const id = pair.reduce((a, b) => (need(b) > need(a) ? b : a));
   return { id, why: `이번 주 두 번째 세션이라 주간 세트가 더 부족한 ${josa(label(id), "을", "를")} 강조했습니다.` };
+}
+
+// 이번 주(최근 7일) 그 근육이 확실히 받은 세트와, 그 세트를 준 마지막 기록. 강조한 날 반대쪽을 뺄지 정할 때만 쓴다.
+// 직접 한 운동과 옮겨 적은 PT 운동은 그대로 센다. 운동을 옮겨 적지 않은 PT 는 강조 근육 몫만 센다.
+// 강조한 PT 의 나머지 몫은 평소 비율로 나눈 추정인데, 11/26 어깨 PT 는 가슴을 하지 않았지만 추정으로는 가슴이 3세트 넘게 잡혔다.
+// focus: 운동을 옮겨 적지 않았어도 그 근육을 강조한 PT 가 있었는지. 세트 추정은 평소 세트 수(typicalSets)를 따라 작거나
+// 0이 되지만(직접 한 기록이 없을 때), 트레이너와 어깨 위주로 한 날이면 유지 세트는 넘었다고 본다(11/26 메모로는 옆 어깨만 11세트).
+function sureMuscleSets(state, muscle, now) {
+  let sets = 0, last = null, focus = false;
+  for (const h of state.history || []) {
+    if (!inWindow(h.date, now, 7)) continue;
+    let n = 0, focused = false;
+    if (h.source === 'pt') {
+      const typed = Array.isArray(h.ptExercises) && h.ptExercises.length > 0;
+      const emph = emphasisMuscles(h.part, h.emphasis);
+      focused = !typed && emph.includes(muscle);
+      if (typed || !emph.length || focused) n = ptMuscleSets(state, h)[muscle] || 0;
+    } else {
+      for (const p of state.performance || []) if (p.sessionId === h.id) n += creditMuscles({}, p, mainSetCount(p))[muscle] || 0;
+    }
+    if (n <= 0 && !focused) continue;
+    sets += n;
+    if (focused) focus = true;
+    if (!last || h.date >= last.date) last = h;
+  }
+  return { sets, last, focus };
+}
+
+// 강조한 날 빼는 자리와 그 안내 (정책 15절, 2026-11-30). 반환: { skipSlots, note }.
+// 늘 빼는 자리(가슴 날의 어깨 프레스)에, 반대쪽 근육이 이번 주 유지 세트를 이미 받았으면 유지로 남기던 자리까지 더한다.
+export function emphasisRest(state, part, id, now = new Date()) {
+  const rule = EMPHASIS_REST[part]?.[id];
+  if (!rule) return { skipSlots: [], note: '' };
+  const got = rule.check.map((m) => ({ m, ...sureMuscleSets(state, m, now) }));
+  const done = got.length > 0 && got.every((x) => x.focus || x.sets >= (MUSCLE_BUDGET[x.m] || 8) * POLICY.maintenanceShare);
+  if (!done) return { skipSlots: [...rule.skip], note: '' };
+  const last = got.map((x) => x.last).reduce((a, h) => (h.date >= a.date ? h : a));
+  const other = EMPHASIS[part].find((x) => x.id === rule.other)?.label || '';
+  // 날짜와 기록 이름 사이는 줄이 바뀌지 않는 공백(다른 안내와 이어 붙어 길어져도 '11/26 / PT에서'로 꺾이지 않게)
+  const when = `${+last.date.slice(5, 7)}/${+last.date.slice(8, 10)}\u00a0${last.source === 'pt' ? 'PT' : PART_LABEL[last.part] || ''}`;
+  return { skipSlots: [...rule.skip, ...rule.keep], note: `${josa(other, '은', '는')} ${when}에서 했으니 오늘 계획에서 뺐습니다.` };
 }
 
 function partNeed(state, part, now) {
@@ -404,6 +448,7 @@ function buildFullPlan(state, minutes, now, where) {
 // emphasisHits: 강조 근육 운동 이름들. 0개나 1개면 종목을 늘리지 못했다고 미리보기에서 안내한다.
 // where.emphasis: 오늘 강조할 근육 목록. 강조 운동은 앞으로 오고 세트 +1, 나머지 핵심은 2세트(유지),
 // 보조 자리는 강조 근육 운동이 먼저(같은 역할의 두 번째 운동도 허용).
+// where.skipSlots: 강조한 날 비우는 자리(emphasisRest). 가슴 날의 어깨 프레스, 그 주에 이미 한 반대쪽 자리.
 export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
   if (part === 'full') return buildFullPlan(state, minutes, now, where);
   const used = new Set(), planned = [];
@@ -411,7 +456,10 @@ export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
   // focus: 주로 쓰는 근육(스쿼트류는 대퇴사두). 없으면 primary. 엉덩이 강조가 스쿼트 강조가 되지 않게 한다.
   const hits = (p) => emph.size > 0 && (p.focus || p.primary || []).some((m) => emph.has(m));
   const maxCount = part === 'core' ? (minutes <= 20 ? 4 : 8) : minutes <= 30 ? 4 : minutes <= 45 ? 5 : minutes <= 60 ? 6 : 7;
-  for (const slot of CORE_SLOTS[part] || []) {
+  // where.skipSlots: 강조한 날 빼는 자리(emphasisRest). 늘 채우는 핵심 자리라도 여기 있으면 비워 둔다.
+  const skipped = new Set(where.skipSlots || []);
+  const slotsOf = (list) => (list || []).filter((x) => !skipped.has(x));
+  for (const slot of slotsOf(CORE_SLOTS[part])) {
     const e = chooseForSlot(state, part, slot, used, now, where);
     if (!e) continue;
     let sets = adjustedSetCount(state, e, part, minutes, slot, now);
@@ -432,9 +480,9 @@ export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
   const extra = {};
   for (const x of planned) addPlannedSets(extra, x.p, x.sets);
   const sel = { ...where, extra, recent: lastSessionExercises(state, part, now) };
-  const coreSlots = CORE_SLOTS[part] || [];
-  const emphSlots = emph.size ? [...coreSlots, ...(EMPHASIS_SLOTS[part] || [])] : [];
-  let open = [...(OPTIONAL_SLOTS[part] || []), ...emphSlots];
+  const coreSlots = slotsOf(CORE_SLOTS[part]);
+  const emphSlots = emph.size ? [...coreSlots, ...slotsOf(EMPHASIS_SLOTS[part])] : [];
+  let open = [...slotsOf(OPTIONAL_SLOTS[part]), ...emphSlots];
   while (open.length && planned.length < maxCount) {
     const provisional = new Set(used);
     const cands = [];
@@ -458,7 +506,7 @@ export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
     }
   }
   // 같은 패턴의 두 번째 운동: 역할이 그 자리인 운동만, 2세트 (정책 8절)
-  for (const slot of SECOND_SLOTS[part] || []) {
+  for (const slot of slotsOf(SECOND_SLOTS[part])) {
     if (planned.length >= maxCount) break;
     const e = chooseForSlot(state, part, slot, used, now, sel);
     if (!e || e.role !== slot) continue;
@@ -510,7 +558,8 @@ export function missingCoreSlots(state) {
   const s = state.session;
   if (!s) return [];
   const slots = s.exercises.map((e) => e.slot);
-  return (CORE_SLOTS[s.part] || []).filter((slot) => !slots.includes(slot));
+  // 강조 때문에 일부러 비운 자리(session.skipSlots, 정책 15절)는 빠진 것으로 보지 않는다.
+  return (CORE_SLOTS[s.part] || []).filter((slot) => !slots.includes(slot) && !(s.skipSlots || []).includes(slot));
 }
 
 // 추천 이유를 트레이너 말투 문장으로. 숫자 세부는 recommendPart().detail 에 남긴다.

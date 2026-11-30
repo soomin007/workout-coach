@@ -60,6 +60,15 @@ export const EMPHASIS_ALTERNATE = { push: ['chest', 'shoulder'] };
 export function emphasisMuscles(part, id) {
   return (EMPHASIS[part] || []).find((x) => x.id === id)?.muscles || [];
 }
+// 강조한 날 반대쪽을 얼마나 남길지 (정책 15절, 2026-11-30).
+// skip: 늘 빼는 자리. 가슴 프레스가 앞 어깨를 이미 쓰므로 가슴 날에는 어깨 프레스를 뺀다(RP: 가슴을 누르면 앞 어깨 유지 세트는 0까지 내려간다).
+// keep: 유지로 2세트 남기는 자리. check 근육이 이번 주(최근 7일)에 유지 세트를 이미 받았으면 이 자리도 빼고 그날은 강조한 쪽만 한다.
+export const EMPHASIS_REST = {
+  push: {
+    chest: { other: 'shoulder', skip: ['vertical_push'], keep: ['lateral_delt'], check: ['side_delt'] },
+    shoulder: { other: 'chest', skip: [], keep: ['horizontal_push', 'secondary_chest_press', 'chest_isolation', 'chest_finisher'], check: ['chest'] },
+  },
+};
 
 // 카프는 추천에서 뺐다(정책 19절). 운동 추가로 직접 넣을 수는 있다.
 export const CORE_SLOTS = {
