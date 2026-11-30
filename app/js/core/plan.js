@@ -117,16 +117,30 @@ export function keptMains(state, session, now = new Date()) {
   return session.exercises.filter((e) => core.includes(e.slot) && last.has(e.exerciseId)).map((e) => e.name);
 }
 
-// 이번 주(최근 6일) 같은 부위를 이미 했으면 오늘은 그 반대 강조를 미리 골라 둔다.
-// 지난번에 강조가 없었으면 주간 부족분이 큰 쪽. 첫 번째 세션이면 강조 없음. 반환: { id, why } 또는 null.
+// 이번 주(최근 6일) 같은 부위를 이미 했으면(PT, 그 부위 운동이 든 전신 날 포함) 오늘 강조를 미리 골라 둔다.
+// 첫 번째 세션이면 강조 없음. 반환: { id, why } 또는 null.
+// 고르는 기준은 이번 주(최근 7일)에 실제로 한 세트다(2026-11-30). 짝마다 대표 근육(가슴은 가슴, 어깨는 옆 어깨)이
+// 주간 예산을 덜 채운 쪽을 강조한다. 세트는 emphasisRest 와 같은 확실한 세트로 세고, 그쪽을 강조한 PT 가 있으면 다 채운 것으로 본다.
+// 전에는 지난번 칩 이름의 반대를 골랐다. 11/30 밀기는 칩이 가슴이었지만 가슴 2세트뿐이었고 어깨는 11/26 PT 에서 많이 해서,
+// 12/2 에 어깨가 또 골라졌다. 두 쪽이 같으면(세트 기록이 없을 때) 지난번 강조의 반대, 지난번에 강조가 없었으면 주간 부족분이 큰 쪽.
 export function autoEmphasis(state, part, now = new Date()) {
   const pair = EMPHASIS_ALTERNATE[part];
   if (!pair) return null;
   const today = localISODate(now);
-  const prev = (state.history || []).filter((h) => h.part === part && h.date < today && inWindow(h.date, now, 6));
+  const prev = (state.history || []).filter((h) => h.date < today && inWindow(h.date, now, 6) && sessionParts(state, h).includes(part));
   if (!prev.length) return null;
-  const last = prev.reduce((a, h) => (h.date >= a.date ? h : a));
   const label = (id) => EMPHASIS[part].find((x) => x.id === id).label;
+  const keyOf = (id) => Object.values(EMPHASIS_REST[part] || {}).find((r) => r.other === id)?.check || EMPHASIS[part].find((x) => x.id === id).muscles;
+  const filled = (id) => {
+    const ms = keyOf(id);
+    return ms.reduce((a, m) => { const x = sureMuscleSets(state, m, now); const r = x.sets / (MUSCLE_BUDGET[m] || 8); return a + (x.focus ? Math.max(1, r) : r); }, 0) / ms.length;
+  };
+  const [fa, fb] = pair.map(filled);
+  if (Math.abs(fa - fb) > 1e-9) {
+    const id = fa < fb ? pair[0] : pair[1];
+    return { id, why: `이번 주 두 번째 세션이라 주간 세트가 더 부족한 ${josa(label(id), "을", "를")} 강조했습니다.` };
+  }
+  const last = prev.reduce((a, h) => (h.date >= a.date ? h : a));
   if (pair.includes(last.emphasis)) {
     const id = pair.find((x) => x !== last.emphasis);
     return { id, why: `이번 주 두 번째 세션이라 지난번(${label(last.emphasis)})과 번갈아 ${josa(label(id), "을", "를")} 강조했습니다.` };

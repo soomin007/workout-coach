@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshState } from '../../app/js/core/schema.js';
 import * as T from '../../app/js/core/session.js';
-import { emphasisRest, missingCoreSlots, muscleSets } from '../../app/js/core/plan.js';
+import { emphasisRest, missingCoreSlots, muscleSets, autoEmphasis } from '../../app/js/core/plan.js';
 
 const now = new Date(2026, 11, 1, 17, 0);
 const slots = (s) => s.session.exercises.map((e) => e.slot);
@@ -107,4 +107,42 @@ test('7일이 지난 기록, 삼두 강조, 다른 부위 강조, 강조 없음�
   assert.deepEqual(emphasisRest(s, 'push', null, now).skipSlots, []);
   start(s, 45, null);
   assert.equal(s.session.skipSlots, undefined);
+});
+
+// 자동 강조 (정책 15절, 2026-11-30): 지난번 칩 이름이 아니라 이번 주에 실제로 한 세트로 고른다.
+function ownSession(s, id, date, part, emphasis, list) {
+  s.history.push({ id, date, part, source: 'recommended', workSets: 0, durationSec: 1200, note: '', overrideReason: '', performanceScore: null, volumeUnknown: false, emphasis });
+  for (const [exPart, exerciseId, n] of list) {
+    s.performance.push({ sessionId: id, date, part: exPart, exerciseId, name: exerciseId, sets: Array.from({ length: n }, () => ({ type: 'main', weight: 20, reps: 10, rir: 2, done: true })) });
+  }
+}
+
+test('자동 강조는 지난번 칩 이름이 아니라 이번 주에 실제로 한 세트로 고른다 (11/26 어깨 PT 뒤 11/30 가슴 2세트)', () => {
+  const s = freshState();
+  T.logPT(s, { date: '2026-11-26', parts: ['push'], emphasis: { push: 'shoulder' } });
+  ownSession(s, 's1130', '2026-11-30', 'push', 'chest', [['push', 'chest_press', 2], ['push', 'pushdown', 2]]);
+  const wed = new Date(2026, 11, 2, 17, 0);
+  start(s, 30, undefined, wed);
+  assert.equal(s.session.emphasis, 'chest', '칩만 보면 어깨를 골랐다');
+  assert.match(s.session.emphasisWhy, /더 부족한 가슴을 강조/);
+  assert.match(s.session.emphasisNote, /^어깨는 11\/26.PT에서/);
+  assert.ok(!slots(s).includes('lateral_delt'), slots(s).join());
+  const sat = new Date(2026, 11, 5, 17, 0);
+  start(s, 30, undefined, sat);
+  assert.equal(s.session.emphasis, 'shoulder', '11/26 PT 가 7일 밖이면 이번 주 옆 어깨는 0세트');
+});
+
+test('세트 기록으로 가를 수 없으면 예전처럼 지난번 강조의 반대를 고른다', () => {
+  const s = freshState();
+  s.history.push({ id: 'h1', date: '2026-11-28', part: 'push', source: 'recommended', workSets: 12, durationSec: 2400, note: '', overrideReason: '', performanceScore: 1, volumeUnknown: false, emphasis: 'chest' });
+  const r = autoEmphasis(s, 'push', now);
+  assert.equal(r.id, 'shoulder');
+  assert.match(r.why, /지난번\(가슴\)과 번갈아 어깨를/);
+});
+
+test('밀기 운동이 든 전신 날도 이번 주 세션으로 친다', () => {
+  const s = freshState();
+  ownSession(s, 'f1', '2026-11-30', 'full', null, [['push', 'bench', 3], ['pull', 'pullup', 2], ['lower', 'squat', 2]]);
+  assert.equal(autoEmphasis(s, 'push', now)?.id, 'shoulder', '가슴 3세트, 옆 어깨 0세트');
+  assert.equal(autoEmphasis(s, 'pull', now), null, '당기기는 자동 강조가 없다');
 });
