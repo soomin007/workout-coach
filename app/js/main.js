@@ -505,6 +505,8 @@ async function startFlow({ part = null, home = false, extra = false, replan = fa
         ['push', 'full'].includes(p) && v('pain') === 'shoulder' ? `어깨가 불편한 날의 ${p === 'full' ? '밀기 운동은' : 'Push 는'} 통증이 없는 범위에서만 하세요.` : null,
         ['lower', 'full'].includes(p) && v('pain') === 'knee' ? `무릎이 불편한 날의 ${p === 'full' ? '하체 운동은' : 'Lower 는'} 통증이 없는 범위에서만 하세요.` : null,
         p === 'full' && v('pain') === 'back' ? `허리가 불편한 날의 전신은 하체를 스쿼트 대신 ${tightName('레그 익스텐션')}으로 짭니다.` : null,
+        // 정책 23절(12/4): 바를 등에 얹는 스쿼트와 불가리안을 빼고, 벤치까지만 앉는 박스 스쿼트 하나와 한 관절 운동으로 짠다.
+        p === 'lower' && v('pain') === 'back' ? `허리가 불편한 날의 Lower 는 바를 등에 얹는 스쿼트 대신 벤치까지만 앉는 ${tightName('고블릿 박스 스쿼트')}와 무릎이나 엉덩이만 쓰는 운동으로 짭니다.` : null,
         v('intensity') === 'strength' && (['tired', 'very_tired'].includes(v('energy')) || (v('pain') && v('pain') !== 'none'))
           ? '피곤하거나 불편한 곳이 있는 날은 무거운 날보다 일반을 권합니다.' : null,
       ].filter(Boolean);

@@ -47,6 +47,8 @@ export function profileFor(state, exerciseId) {
     priority: base.priority || 50,
     risk: base.risk || null,
     kneeling: !!base.kneeling,
+    axial: !!base.axial,
+    backDay: !!base.backDay,
     manualOnly: !!base.manualOnly,
     alternating: !!base.alternating,
     why: base.why || '사용자 추가 운동',
@@ -370,8 +372,10 @@ export const HEAVY = { top: [3, 5], target: 4, rir: 2, backoffPct: 0.9, backoff:
 const HEAVY_MODES = ['total', 'per_side', 'plates', 'per_dumbbell', 'machine'];
 
 // 무거운 날을 적용할 수 있는 운동: 중량을 다는 복합 운동, 반복으로 세는 것.
+// 허리 날 운동(backDay, 고블릿 박스 스쿼트)은 뺀다. 허리가 불편한 날 3~5회 톱세트를 들게 하는 것은 그날 계획의 목적과 반대이고,
+// 덤벨 하나를 가슴 앞에 드는 운동이라 무게를 그만큼 올릴 수도 없다(정책 23절, 12/4).
 export function heavyEligible(profile) {
-  return !!profile && profile.compound && HEAVY_MODES.includes(profile.mode) && profile.measure !== 'seconds';
+  return !!profile && profile.compound && !profile.backDay && HEAVY_MODES.includes(profile.mode) && profile.measure !== 'seconds';
 }
 
 // 추정 1RM (Epley + 남은 반복). RIR 을 모르면 1 로 본다(보수적으로 낮게 잡는다).

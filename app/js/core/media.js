@@ -26,6 +26,9 @@ export const EX_MEDIA = {
   db_oh_ext: 'seated-dumbbell-tricep-extension', skull_crusher: 'ez-bar-lying-tricep-extension', straight_arm_pd: 'straight-arm-pulldown', ez_curl: 'ez-bar-curl',
   rear_cable: 'cable-reverse-fly', db_bench: 'db-bench-press', db_shoulder_press: 'seated-db-press', incline_db_fly: 'incline-dumbbell-fly',
   incline_curl: 'incline-db-curl', db_squat: 'db-squat', smith_hip_thrust: 'smith-machine-hip-thrust', hanging_knee_raise: 'hanging-knee-raise',
+  // 고블릿 박스 스쿼트(12/4): 벤치까지 앉는 깊이가 핵심이라 RepDB 의 맨몸 박스 스쿼트 그림을 쓴다. 고블릿 그림(db-goblet-squat)은
+  // 엉덩이가 무릎보다 한참 아래까지 내려가 허리가 아팠던 깊이를 보여 주어 쓰지 않았다. 덤벨 드는 법은 안내 첫 줄에 적었다.
+  goblet_box_squat: 'box-squat',
 };
 
 // 그립마다 다른 그림이 있으면 그것으로 (grips.js 의 그립 id)

@@ -319,6 +319,8 @@ export function isAvailable(state, profile, { home = state.session?.home ?? fals
   if (home && profile.equipment !== 'none' && !(state.settings.homeEquipment || []).includes(profile.equipment)) return false;
   if (profile.risk === 'hinge' && state.settings.avoidHinge !== false) return false;
   if (profile.kneeling && effectiveCheck(state).pain === 'knee') return false;
+  // 허리 통증을 고른 날은 바를 등에 얹는 운동(axial)을 계획, 교체, 운동 추가 어디에도 내지 않는다(정책 23절).
+  if (profile.axial && effectiveCheck(state).pain === 'back') return false;
   if (profile.equipment !== 'none' && !hasEquipment(state.settings.equipment, profile.equipment)) return false;
   if ((state.settings.unavailableExercises || []).includes(profile.id)) return false;
   if ((state.session?.tempUnavailable || []).includes(profile.id)) return false;
@@ -337,15 +339,16 @@ function optionNeedScore(state, profile, now, extra = null) {
 }
 
 // 교체나 운동 추가로만 고르는 운동(manualOnly)은 계획에 넣지 않는다. 교체 후보(replacementCandidates)에는 남는다.
+// opts.backDay: 허리 통증을 고른 하체 날의 스쿼트 자리. 허리 날 운동(고블릿 박스 스쿼트)을 넣을 수 있고 가장 먼저 고른다(정책 23절).
 export function chooseForSlot(state, part, slot, used, now = new Date(), opts = {}) {
   return partPool(state, part)
-    .filter((e) => supportsSlot(e, slot) && !e.manualOnly && isAvailable(state, e, opts) && !used.has(e.id))
+    .filter((e) => supportsSlot(e, slot) && (!e.manualOnly || (opts.backDay && e.backDay)) && isAvailable(state, e, opts) && !used.has(e.id))
     .sort((a, b) => (roleScore(b, slot, opts) - roleScore(a, slot, opts)) || (slotScore(state, b, now, opts) - slotScore(state, a, now, opts)) || (b.priority - a.priority))[0] || null;
 }
 
 // avoid: "다시 추천"에서 직전 구성. 같은 역할의 다른 운동이 있으면 그쪽으로 바뀌고, 없으면 그대로 남는다.
 function roleScore(p, slot, opts) {
-  return (p.role === slot ? 20 : 0) - (opts.avoid?.has(p.id) ? 15 : 0);
+  return (p.role === slot ? 20 : 0) - (opts.avoid?.has(p.id) ? 15 : 0) + (opts.backDay && p.backDay ? 30 : 0);
 }
 
 function slotScore(state, p, now, opts) {
@@ -458,8 +461,16 @@ function buildFullPlan(state, minutes, now, where) {
   };
 }
 
-// 반환: { planned: [{ id, slot, sets, warmupLevel }], estimatedMinutes, emphasisHits }
+// 허리 통증을 고른 하체 날 (정책 23절, 2026-12-04 사용자 결정). 허리 통증 다섯 번(10/29~12/3)은 모두 운동하는 도중에
+// 깊이 앉는 스쿼트 계열에서 났다. 바를 등에 얹는 운동은 isAvailable 에서 빠지고, 하체 복합 운동은 벤치까지만 앉는
+// 고블릿 박스 스쿼트 하나다(JuggernautAI 의 스쿼트 재활처럼 박스로 깊이를 정한다). 편측 자리(불가리안)와 스쿼트 보조 자리는 비운다.
+// 남는 시간에는 허리 메모가 한 번도 없던 기구 운동부터 한 세트씩 돌아가며 늘린다. 기구는 4세트, 복합은 3세트까지이고
+// 가볍게 하거나 피곤한 날은 하나 덜 늘린다. 그래도 고른 시간보다 짧으면 미리보기에서 이유를 알린다(note).
+export const BACK_DAY = { skip: ['unilateral', 'secondary_squat'], maxSets: 4, maxCompound: 3 };
+
+// 반환: { planned: [{ id, slot, sets, warmupLevel }], estimatedMinutes, emphasisHits, skipSlots, note }
 // emphasisHits: 강조 근육 운동 이름들. 0개나 1개면 종목을 늘리지 못했다고 미리보기에서 안내한다.
+// skipSlots: 허리 날에 일부러 비운 자리. 세션에 남겨 '빠진 핵심 동작'으로 보지 않게 한다. note: 미리보기에 보일 계획 설명.
 // where.emphasis: 오늘 강조할 근육 목록. 강조 운동은 앞으로 오고 세트 +1, 나머지 핵심은 2세트(유지),
 // 보조 자리는 강조 근육 운동이 먼저(같은 역할의 두 번째 운동도 허용).
 // where.skipSlots: 강조한 날 비우는 자리(emphasisRest). 가슴 날의 어깨 프레스, 그 주에 이미 한 반대쪽 자리.
@@ -470,16 +481,26 @@ export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
   // focus: 주로 쓰는 근육(스쿼트류는 대퇴사두). 없으면 primary. 엉덩이 강조가 스쿼트 강조가 되지 않게 한다.
   const hits = (p) => emph.size > 0 && (p.focus || p.primary || []).some((m) => emph.has(m));
   const maxCount = part === 'core' ? (minutes <= 20 ? 4 : 8) : minutes <= 30 ? 4 : minutes <= 45 ? 5 : minutes <= 60 ? 6 : 7;
+  const back = part === 'lower' && effectiveCheck(state, now).pain === 'back';
   // where.skipSlots: 강조한 날 빼는 자리(emphasisRest). 늘 채우는 핵심 자리라도 여기 있으면 비워 둔다.
-  const skipped = new Set(where.skipSlots || []);
+  const skipped = new Set([...(where.skipSlots || []), ...(back ? BACK_DAY.skip : [])]);
   const slotsOf = (list) => (list || []).filter((x) => !skipped.has(x));
+  // 하체 복합 운동 제한 (정책 23절): 평소에는 바를 등에 얹는 운동(axial)을 하루 한 종목, 허리 날에는 복합 운동을 한 종목만 넣는다.
+  // 허리 통증 세 번(10/29, 11/23, 12/3)이 앞의 스쿼트를 한계까지 한 뒤 두 번째로 바를 얹은 운동에서 났다.
+  // 하나를 넣으면 같은 종류의 나머지를 이미 쓴 것으로 돌려 다른 자리에서 다시 고르지 않는다. 교체와 운동 추가로는 고를 수 있다.
+  const limited = (p) => part === 'lower' && (back ? p.compound : p.axial);
+  const take = (p) => {
+    used.add(p.id);
+    if (limited(p)) for (const x of partPool(state, part)) if (limited(x)) used.add(x.id);
+  };
   for (const slot of slotsOf(CORE_SLOTS[part])) {
-    const e = chooseForSlot(state, part, slot, used, now, where);
+    const e = chooseForSlot(state, part, slot, used, now, back && slot === 'squat' ? { ...where, backDay: true } : where);
     if (!e) continue;
     let sets = adjustedSetCount(state, e, part, minutes, slot, now);
     if (emph.size) sets = hits(e) ? Math.min(4, sets + 1) : Math.min(2, sets);
+    if (back && e.compound) sets = Math.min(sets, BACK_DAY.maxCompound);
     planned.push({ p: e, slot, sets });
-    used.add(e.id);
+    take(e);
   }
   const order = SESSION_ORDER[part] || [];
   const sortPlan = () => planned.sort((a, b) => (hits(b.p) - hits(a.p)) || (order.indexOf(a.slot) - order.indexOf(b.slot)));
@@ -514,7 +535,7 @@ export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
     const cost = estimateMinutes(o.p, sets, false);
     if (est + cost <= minutes * 1.06 || (minutes >= 60 && planned.length < 5)) {
       planned.push({ p: o.p, slot: o.slot, sets });
-      used.add(o.p.id);
+      take(o.p);
       addPlannedSets(extra, o.p, sets);
       est += cost;
     }
@@ -528,8 +549,27 @@ export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
     const cost = estimateMinutes(e, sets, false);
     if (est + cost > minutes * 1.06) continue;
     planned.push({ p: e, slot, sets });
-    used.add(e.id);
+    take(e);
     est += cost;
+  }
+  // 허리 날: 기구 운동부터 한 세트씩 돌아가며 늘린다(BACK_DAY). 가볍게 하거나 피곤한 날은 상한이 하나 낮다.
+  const easier = back && (['tired', 'very_tired'].includes(state.check.energy) || state.check.intensity === 'light');
+  if (back) {
+    const cap = (p) => (p.compound ? BACK_DAY.maxCompound : BACK_DAY.maxSets) - (easier ? 1 : 0);
+    const grow = [...planned.filter((x) => !x.p.compound), ...planned.filter((x) => x.p.compound)];
+    est = total();
+    for (let grew = true; grew && est < minutes * 0.9;) {
+      grew = false;
+      for (const x of grow) {
+        if (est >= minutes * 0.9) break;
+        if (x.sets >= cap(x.p)) continue;
+        x.sets++;
+        const next = total();
+        if (next > minutes * 1.06) { x.sets--; continue; }
+        est = next;
+        grew = true;
+      }
+    }
   }
   // 남는 시간에 맨몸 스트레칭 (정책 22절). 순위대로 넣고, 다 안 들어가면 세트를 줄여 본다.
   // 운동 종목 상한(maxCount)과 따로 센다: 코어는 8종목을 채우면 시간을 늘려도 더 넣을 것이 없었다.
@@ -549,11 +589,30 @@ export function buildPlan(state, part, minutes, now = new Date(), where = {}) {
   }
   sortPlan();
   const f = firstCompoundIdx();
+  const estimatedMinutes = Math.round(total());
   return {
     planned: planned.map((x, i) => ({ id: x.p.id, slot: x.slot, sets: x.sets, warmupLevel: i === f ? 'full' : x.p.compound ? 'short' : 'none' })),
-    estimatedMinutes: Math.round(total()),
+    estimatedMinutes,
     emphasisHits: planned.filter((x) => hits(x.p)).map((x) => x.p.name),
+    skipSlots: back ? [...BACK_DAY.skip] : [],
+    note: back ? backDayNote({ box: planned.find((x) => x.p.backDay)?.p, minutes, est: estimatedMinutes, most: BACK_DAY.maxSets - (easier ? 1 : 0), strength: state.check.intensity === 'strength' }) : '',
   };
+}
+
+// 허리 날 미리보기 설명. 멈추는 기준은 통증을 재며 운동을 이어 가는 방법(Silbernagel 2007)에서 왔다:
+// 아프다고 바로 그만두지 않고, 운동 전보다 더 아파질 때 그 운동을 끝낸다.
+// most: 그날 기구 운동 세트의 상한. 가볍게 하는 날에 "4개까지"라고 하면 계획과 다르다.
+// strength: 근력 중심을 골랐어도 허리 날 운동은 무거운 날이 되지 않는다(heavyEligible). 말하지 않으면 빠진 것처럼 보인다.
+// 운동 이름, '그 운동은', '근력 중심'은 가운데서 줄이 꺾이지 않게 붙인다(known-issues 56, 12/4 실측: 320 폭 '고블릿 / 박스 스쿼트를').
+function backDayNote({ box, minutes, est, most, strength }) {
+  const tight = (s) => s.split(' ').join(String.fromCharCode(0xa0));
+  const name = box ? tight(box.name) : '';
+  return [
+    `허리 통증을 고른 날이라 바를 등에 얹는 스쿼트와 불가리안을 빼고, ${box ? `벤치까지만 앉는 ${name} 하나와 ` : ''}무릎이나 엉덩이만 쓰는 운동으로 짰습니다.`,
+    box ? `${josa(name, '을', '를')} 하다가 허리가 운동 전보다 더 아프면 ${tight('그 운동은')} 거기서 끝내고 다음 운동으로 넘어갑니다.` : '',
+    est < minutes * 0.9 ? `세트를 ${most}개까지 늘려도 고른 ${minutes}분보다 짧게 끝납니다.` : '',
+    strength ? `${tight('근력 중심을')} 골랐어도 허리가 불편한 날에는 무거운 세트를 넣지 않습니다.` : '',
+  ].filter(Boolean).join(' ');
 }
 
 // 교체 후보: 같은 슬롯 먼저, 그다음 같은 부위의 다른 역할. 현재 세션 중복 제외.

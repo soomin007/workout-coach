@@ -183,9 +183,14 @@ export const DB = {
     { id: 'ez_curl', name: '이지바 컬', role: 'biceps', primary: ['biceps'], secondary: [], sets: 2, range: [8, 12], rest: 75, inc: 5, start: 10, mode: 'total', priority: 76, equipment: 'ez_bar', why: '두 손으로 함께 드는 이두 운동. 굽은 바라 손목이 편하다' },
   ],
   lower: [
-    { id: 'squat', name: '프리 스쿼트', role: 'squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [5, 8], rest: 210, inc: 5, mode: 'total', priority: 100, equipment: 'rack', compound: true, why: '하체 메인 복합운동' },
-    { id: 'smith_squat', name: '스미스 스쿼트', role: 'secondary_squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [8, 10], rest: 180, inc: 5, mode: 'per_side', priority: 95, equipment: 'smith', compound: true, why: '안정적인 하체 추가 볼륨' },
+    // axial: 바를 등(승모근)에 얹는 운동. 평소 하체 날에는 하루 한 종목만 넣고, 허리 통증을 고른 날에는 뺀다(정책 23절, 12/4 사용자 결정).
+    // 허리 통증 다섯 번(10/29~12/3) 가운데 세 번이 앞의 스쿼트를 한계까지 한 뒤 두 번째로 바를 얹은 운동에서 났다.
+    { id: 'squat', name: '프리 스쿼트', role: 'squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [5, 8], rest: 210, inc: 5, mode: 'total', priority: 100, equipment: 'rack', compound: true, axial: true, why: '하체 메인 복합운동' },
+    { id: 'smith_squat', name: '스미스 스쿼트', role: 'secondary_squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [8, 10], rest: 180, inc: 5, mode: 'per_side', priority: 95, equipment: 'smith', compound: true, axial: true, why: '안정적인 하체 추가 볼륨' },
     { id: 'db_squat', name: '덤벨 스쿼트', role: 'secondary_squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [10, 15], rest: 120, inc: 2, mode: 'per_dumbbell', priority: 70, equipment: 'dumbbell', compound: true, why: '덤벨 두 개를 양손에 들고 하는 스쿼트. 랙이 찼을 때나 집에서' },
+    // 허리 통증을 고른 하체 날의 스쿼트(정책 23절, 12/4 사용자 결정). 덤벨 하나를 가슴 앞에 들고 벤치에 엉덩이가 닿으면 일어나서,
+    // 앉는 깊이가 벤치 높이에서 멈춘다. 평소 계획에는 넣지 않고(manualOnly) 허리 날(backDay)에만 스쿼트 자리에 들어간다.
+    { id: 'goblet_box_squat', name: '고블릿 박스 스쿼트', role: 'secondary_squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [10, 15], rest: 120, inc: 2, mode: 'per_dumbbell', priority: 60, equipment: 'dumbbell_bench', compound: true, manualOnly: true, backDay: true, why: '허리가 불편한 날의 스쿼트. 덤벨 하나를 가슴 앞에 들고 벤치까지만 앉아 깊이가 일정하다' },
     { id: 'bulgarian', name: '불가리안 스플릿 스쿼트', role: 'unilateral', primary: ['quads', 'glute'], focus: ['quads'], secondary: ['hamstring'], sets: 3, range: [8, 10], rest: 150, inc: 2, mode: 'per_dumbbell', priority: 92, equipment: 'dumbbell_bench', compound: true, unilateral: true, why: '편측 하체와 좌우 균형', cue: '왼쪽부터 시작하고 오른쪽 반복수는 왼쪽을 넘기지 않기. 상체를 과하게 숙이지 말고 척추 중립.' },
     { id: 'legcurl', name: '레그컬', role: 'hamstring', primary: ['hamstring'], secondary: [], sets: 3, range: [10, 15], rest: 90, inc: 5, mode: 'machine', priority: 95, equipment: 'leg_curl', why: '햄스트링 직접 볼륨' },
     // 허리 부담으로 건너뛰었다(11/9 메모, 9/24 뒤로 기록 없음). 지우지 않고 교체와 운동 추가로만 고른다(manualOnly).

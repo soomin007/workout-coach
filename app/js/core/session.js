@@ -181,11 +181,14 @@ export function createSession(state, { part, source = 'manual', date = null, ove
   const rest = emphasisRest(state, part, emph, now);
   const plan = buildPlan(state, part, minutes, now, { home, avoid, emphasis: emphasisMuscles(part, emph), skipSlots: rest.skipSlots });
   const note = [emphasisNote(part, emph, plan.emphasisHits), rest.note].filter(Boolean).join(' ');
+  // 일부러 비운 자리: 강조한 날의 반대쪽(정책 15절)과 허리 통증을 고른 하체 날의 편측, 스쿼트 보조 자리(정책 23절).
+  const skipSlots = [...new Set([...rest.skipSlots, ...(plan.skipSlots || [])])];
   state.session = {
     id: newId('s'), part, source, date: date || localISODate(now), minutes, intensity: c.intensity, ready: true,
     startedAt: now.getTime(), estimatedMinutes: plan.estimatedMinutes, note: '', overrideReason,
     tempUnavailable: [], restTimer: null, timer: { running: false, start: null, elapsed: 0 }, home: !!home, emphasis: emph, emphasisWhy: emph && auto ? auto.why : '', emphasisNote: note, lastActivityAt: now.getTime(),
-    exercises: [], ...(recovery ? { recovery: true } : {}), ...(rest.skipSlots.length ? { skipSlots: rest.skipSlots } : {}),
+    exercises: [], ...(recovery ? { recovery: true } : {}), ...(skipSlots.length ? { skipSlots } : {}),
+    ...(plan.note ? { planNote: plan.note } : {}),
   };
   state.session.exercises = plan.planned.map((x) => makeEntry(state, x.id, { slot: x.slot, setCount: x.sets, warmupLevel: x.warmupLevel, part, minutes }));
   // 근력 중심: 첫 번째로 적용할 수 있는 메인 복합 운동 하나만 무거운 날로.
@@ -807,11 +810,20 @@ function tiredDay(state, s) {
   return ok.includes('energy') && ['tired', 'very_tired'].includes(c.energy) && (!ok.includes('pain') || c.pain === 'none');
 }
 
+// 그날 시작 전 확인에서 고른 통증(어깨, 허리, 무릎 등). 세션 기록에 남겨 통증 날의 계획과 결과를 나중에 가를 수 있게 한다.
+// 허리 통증 다섯 번(10/29~12/3)을 조사할 때 그날 확인을 기록에서 하나도 알 수 없었다(정책 23절, known-issues 71).
+function dayPain(state, s) {
+  const c = state.check || {};
+  const ok = c.day === s.date && Array.isArray(c.confirmed) ? c.confirmed : [];
+  return ok.includes('pain') && c.pain && c.pain !== 'none' ? c.pain : null;
+}
+
 // light: 가볍게 한 날로 저장 (다음 처방에 쓰지 않음, 정책 16절).
 // lightExercises: 이 운동들만 가볍게 표시하고 나머지는 평소 기록으로 남긴다(후반에 무게를 낮춘 날).
 export function finishSession(state, { now = new Date(), light = false, lightExercises = null } = {}) {
   const s = sessionOf(state);
   const tired = tiredDay(state, s);
+  const pain = dayPain(state, s);
   if (s.recovery) { light = true; lightExercises = null; }
   if (lightExercises?.length) light = true;
   // 강도 가볍게로 낮춘 무게를 그대로 했으면 그 운동은 가벼운 기록이다. 평소 무게로 올려서 했으면 실력 기록이다.
@@ -844,6 +856,7 @@ export function finishSession(state, { now = new Date(), light = false, lightExe
     note: s.note, overrideReason: s.overrideReason || '', performanceScore: performanceScore(s), volumeUnknown: false, emphasis: s.emphasis || null,
     ...(light ? { light: true } : {}),
     ...(tired ? { tired: true } : {}),
+    ...(pain ? { pain } : {}),
   });
   state.session = null;
   return summary;

@@ -594,6 +594,25 @@ test('시작 전 확인: 오늘 고르지 않은 시간·강도는 비어 있고
   expect(s.check.confirmed.sort()).toEqual(['energy', 'intensity', 'lowerDoms', 'minutes', 'pain', 'upperDoms']);
 });
 
+// 정책 23절(12/4 사용자 결정): 허리 통증을 고른 하체 날은 바를 등에 얹는 스쿼트와 불가리안 대신 고블릿 박스 스쿼트 하나로 짠다.
+test('허리 통증을 고른 Lower: 시작 시트가 먼저 알리고, 미리보기는 고블릿 박스 스쿼트와 멈추는 기준을 보이며, 끝내면 통증이 기록에 남는다', async ({ page }) => {
+  await page.getByRole('button', { name: /부위 직접 선택|다른 부위 고르기/ }).click();
+  const sh = sheet(page);
+  await sh.locator('.pick[data-k="pain"] .chip[data-v="back"]').click();
+  await sh.locator('.pick[data-k="part"] .chip[data-v="lower"]').click();
+  await expect(sh.getByTestId('start-warn')).toContainText('바를 등에 얹는 스쿼트 대신 벤치까지만 앉는 고블릿 박스 스쿼트');
+  await fillStart(page, { minutes: 60 });
+  const pv = page.getByTestId('preview');
+  await expect(pv.locator('.pv-list li').first()).toContainText('고블릿 박스 스쿼트');
+  await expect(pv.getByTestId('plan-note')).toContainText('허리가 운동 전보다 더 아프면 그 운동은 거기서 끝내고 다음 운동으로 넘어갑니다.');
+  const ids = (await st(page)).session.exercises.map((e) => e.exerciseId);
+  for (const id of ['squat', 'smith_squat', 'bulgarian']) expect(ids).not.toContain(id);
+  await card(page, 'legcurl').locator('[data-action="done"]').first().click();
+  await page.getByRole('button', { name: /저장하고 종료/ }).click();
+  await sheet(page).getByRole('button', { name: '확인' }).click();
+  expect((await st(page)).history.at(-1).pain).toBe('back');
+});
+
 test('시작 전 확인: 오늘 이미 고른 값은 채워져 있어 한 번에 시작', async ({ page }) => {
   await page.evaluate(() => window.__store.commit((s) => { s.settings.ptDay = null; }));
   await page.getByRole('button', { name: '보통' }).click();

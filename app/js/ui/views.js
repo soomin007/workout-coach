@@ -329,6 +329,7 @@ function previewCard(state, s, now) {
     <div class="pv-top"><div><h2>시작 전 확인</h2><div class="small">${joinMeta([`운동 ${s.exercises.length}개`, `예상 ${s.estimatedMinutes}분`, `본세트 ${total}개`])}</div></div><div class="pv-map">${bodyMap({ primary: prim, secondary: sec })}</div></div>
     ${emphasisRow(s)}
     <ol class="pv-list">${items}</ol>
+    ${s.planNote ? `<div class="tiny" data-testid="plan-note">${escText(s.planNote)}</div>` : ''}
     ${keptLine(state, s, now)}
     <div class="pv-actions"><button class="btn" data-action="regen" data-testid="preview-regen">다시 추천</button><button class="btn primary" data-action="begin" data-testid="preview-go">시작</button></div>
     <div class="tiny" data-testid="preview-help"><span class="nw">시간이나 컨디션은</span> <span class="nw">맨 위 점 세 개 메뉴의 '오늘 설정 바꾸기'로,</span> <span class="nw">운동은</span> <span class="nw">아래 카드의 점 세 개 메뉴로 바꿉니다.</span> <span class="nw">첫 세트를 체크해도</span> <span class="nw">바로 시작됩니다.</span></div>
