@@ -799,10 +799,19 @@ export function setHistoryDuration(state, historyId, minutes) {
   h.durationSec = m === null ? null : Math.round(m * 60);
 }
 
+// 그날 시작 전 확인에서 피곤함(매우 피곤함 포함)을 고르고 통증은 없다고 한 세션. 세트 중간에 낮춘 무게를
+// 다음 처방에 그대로 쓰지 않는다(정책 2절, 12/3 사용자 결정). 통증을 골랐으면 아파서 낮춘 것일 수 있어 표시하지 않는다.
+function tiredDay(state, s) {
+  const c = state.check || {};
+  const ok = c.day === s.date && Array.isArray(c.confirmed) ? c.confirmed : [];
+  return ok.includes('energy') && ['tired', 'very_tired'].includes(c.energy) && (!ok.includes('pain') || c.pain === 'none');
+}
+
 // light: 가볍게 한 날로 저장 (다음 처방에 쓰지 않음, 정책 16절).
 // lightExercises: 이 운동들만 가볍게 표시하고 나머지는 평소 기록으로 남긴다(후반에 무게를 낮춘 날).
 export function finishSession(state, { now = new Date(), light = false, lightExercises = null } = {}) {
   const s = sessionOf(state);
+  const tired = tiredDay(state, s);
   if (s.recovery) { light = true; lightExercises = null; }
   if (lightExercises?.length) light = true;
   // 강도 가볍게로 낮춘 무게를 그대로 했으면 그 운동은 가벼운 기록이다. 평소 무게로 올려서 했으면 실력 기록이다.
@@ -824,6 +833,7 @@ export function finishSession(state, { now = new Date(), light = false, lightExe
       sets: structuredClone(done), effort: e.effort, memo: e.memo,
       ...(e.heavy ? { heavy: true } : {}),
       ...(lightOf(e) ? { light: true } : {}),
+      ...(tired ? { tired: true } : {}),
       ...(e.grip ? { grip: e.grip } : {}),
       ...(o ? { order: o.order, prefatigue: o.prefatigue } : {}),
     });
@@ -833,6 +843,7 @@ export function finishSession(state, { now = new Date(), light = false, lightExe
     id: s.id, date: s.date, part: s.part, source: s.source, workSets: work, durationSec: duration,
     note: s.note, overrideReason: s.overrideReason || '', performanceScore: performanceScore(s), volumeUnknown: false, emphasis: s.emphasis || null,
     ...(light ? { light: true } : {}),
+    ...(tired ? { tired: true } : {}),
   });
   state.session = null;
   return summary;

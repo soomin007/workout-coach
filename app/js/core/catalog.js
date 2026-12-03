@@ -91,9 +91,11 @@ export const EMPHASIS_SLOTS = {
 export const SECOND_SLOTS = {
   core: ['core_flexion_lower', 'core_rotation', 'core_flexion', 'core_anti_extension'],
 };
+// 광배 고립(스트레이트 암 풀다운)은 풀업 다음, 랫풀다운 앞이다. 사용자가 랫풀다운 전에 광배를 먼저 깨우는
+// 선자극으로 쓴다(10/26, 11/12, 12/1 모두 이 순서, 12/1 메모). 정책 20절.
 export const SESSION_ORDER = {
   push: ['horizontal_push', 'secondary_chest_press', 'vertical_push', 'chest_isolation', 'lateral_delt', 'triceps', 'chest_finisher'],
-  pull: ['vertical_pull', 'secondary_vertical_pull', 'horizontal_pull', 'secondary_back', 'lat_isolation', 'rear_delt', 'biceps', 'biceps_secondary'],
+  pull: ['vertical_pull', 'lat_isolation', 'secondary_vertical_pull', 'horizontal_pull', 'secondary_back', 'rear_delt', 'biceps', 'biceps_secondary'],
   lower: ['squat', 'secondary_squat', 'unilateral', 'hamstring', 'secondary_lower', 'glute_max', 'glute_med', 'calf'],
   core: ['core_flexion', 'core_flexion_lower', 'core_rotation', 'core_anti_extension', 'core_anti_rotation', 'core_lateral', 'stretch'],
 };

@@ -90,3 +90,51 @@ test('양쪽 사이에 쉬는 시간을 셈하는 운동은 안내에도 쉬라�
   const row = profileFor(freshState(), 'db_row'); // 한 팔 로우는 양쪽 시간만 세고 사이 휴식은 없다
   assert.equal(estimateMinutes(row, 2) - estimateMinutes({ ...row, unilateral: false }, 2), 2 * 0.75);
 });
+
+// 피곤한 날 세트 중간 감량 (정책 2절, 2026-12-03 사용자 결정). 12/1 랫풀다운: 시작 전 확인이 피곤함, 통증 없음이었고
+// 42.5kg × 12회 두 세트 뒤 마지막 세트만 35kg로 낮췄는데, 다음 처방이 35kg × 12회로 내려갔다.
+const endurance = () => { const s = freshState(); s.settings.goal = 'endurance'; return s; };
+const latRec = (extra = {}) => rec('lat', [[42.5, 12], [42.5, 12], [35, 12]], { part: 'pull', range: [12, 15], effort: 'hard', ...extra });
+
+test('피곤한 날 낮춘 무게는 그날만: 다음 처방은 낮추기 전 42.5kg × 12회이고, 문구에 다른 무게가 없다 (12/1 랫풀다운)', () => {
+  const p = profileFor(endurance(), 'lat');
+  assert.deepEqual(p.range, [12, 15]);
+  const r = prescribe(p, latRec({ tired: true }));
+  assert.deepEqual([r.kind, r.weight, r.reps], ['hold', 42.5, 12]);
+  assert.match(r.note, /피곤한 날/);
+  assert.doesNotMatch(r.note, /35kg/); // 처방과 다른 무게를 적지 않는다(known-issues 27)
+  // 표시가 없으면(아파서 낮췄을 수 있는 날) 지금처럼 낮춘 무게에서 잇는다
+  assert.equal(prescribe(p, latRec()).weight, 35);
+});
+
+test('피곤한 날 감량이 두 번이면 처음 낮추기 전 세트로 잡는다', () => {
+  const p = profileFor(endurance(), 'lat');
+  const r = prescribe(p, rec('lat', [[50, 12], [42.5, 12], [35, 12]], { part: 'pull', range: [12, 15], effort: 'hard', tired: true }));
+  assert.equal(r.weight, 50);
+});
+
+test('지친 상태의 피곤한 날 기록을 먼저 할 때 고쳐 잡아도 맨 앞 세트(42.5kg)를 쓴다', () => {
+  const s = endurance();
+  s.performance = [latRec({ tired: true, prefatigue: 6 })];
+  const r = prescribeForOrder(profileFor(s, 'lat'), s, 0);
+  assert.equal(r.shift, 'fatigued>fresh');
+  assert.equal(r.weight, 42.5);
+});
+
+test('그날 시작 전 확인에서 피곤함을 고르고 통증은 없다고 한 세션만 피곤한 날로 남는다', () => {
+  const day = new Date(2026, 11, 1, 17);
+  const finish = (check, checkAt = day) => {
+    const s = freshState();
+    T.setCheck(s, { minutes: 30, intensity: 'normal', ...check }, { now: checkAt });
+    T.createSession(s, { part: 'pull', now: day });
+    T.completeRemaining(s, null, { now: day });
+    T.finishSession(s, { now: day });
+    assert.ok(s.performance.length > 0);
+    return [s.history[0].tired === true, s.performance.every((p) => p.tired === true), s.performance.some((p) => p.tired)];
+  };
+  assert.deepEqual(finish({ energy: 'tired', pain: 'none' }), [true, true, true]);
+  assert.deepEqual(finish({ energy: 'very_tired', pain: 'none' }), [true, true, true]);
+  assert.deepEqual(finish({ energy: 'tired', pain: 'back' }), [false, false, false]); // 아파서 낮췄을 수 있다
+  assert.deepEqual(finish({ energy: 'normal', pain: 'none' }), [false, false, false]);
+  assert.deepEqual(finish({ energy: 'tired', pain: 'none' }, new Date(2026, 10, 30, 17)), [false, false, false]); // 전날 확인은 쓰지 않는다
+});

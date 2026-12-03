@@ -214,6 +214,9 @@ test('Pull 60분: 지난번에 한 랫풀다운도 남고, 스트레이트 암 �
   assert.ok(ids(60).includes('lat'));
   assert.ok(!ids(60).includes('straight_arm_pd'));
   assert.ok(ids(75).includes('straight_arm_pd'));
+  // 선자극으로 쓰는 순서(12/1 메모): 풀업 바로 다음, 랫풀다운 앞
+  const at = (id) => ids(75).indexOf(id);
+  assert.deepEqual([at('pullup'), at('straight_arm_pd'), at('lat')], [0, 1, 2]);
 });
 
 test('직접 추가한 기구 운동은 헬스장 기구로 저장돼 집 운동에서 빠지고, 맨몸 운동만 집에서도 나온다', async () => {
