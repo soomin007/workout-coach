@@ -343,7 +343,8 @@ export function warmupPlan(profile, weight, level, pattern = null) {
     : level === 'heavy' ? [[0.5, 8], [0.7, 5], [0.8, 3], [0.9, 1]] : level === 'full' ? [[0.5, 8], [0.7, 5], [0.85, 3]] : [[0.6, 6], [0.8, 3]];
   const out = [];
   for (const [pct, reps, abs] of steps) {
-    const w = abs ?? snapW(weight * pct, profile, 'round', 2.5);
+    // 바벨은 빈 봉(start 20kg)보다 가벼울 수 없다(12/12 오버헤드프레스 메모: 본세트 25kg 앞 워밍업이 15kg로 나왔다).
+    const w = Math.max(profile.start || 0, abs ?? snapW(weight * pct, profile, 'round', 2.5));
     if (w > 0 && w < weight && !out.some((x) => x.weight === w)) out.push({ weight: w, reps });
   }
   return out;

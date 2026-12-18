@@ -135,14 +135,14 @@ export const slotName = (x) => SLOT_LABEL[x] || String(x || '').replaceAll('_', 
 // measure: 'reps'(기본) 또는 'seconds'(버티기). range 는 measure 단위.
 export const DB = {
   push: [
-    { id: 'bench', name: '바벨 벤치프레스', role: 'horizontal_push', primary: ['chest'], secondary: ['triceps', 'front_delt'], sets: 3, range: [6, 8], rest: 180, inc: 5, mode: 'total', priority: 100, equipment: 'bench_rack', compound: true, why: '가슴 메인 수평 프레스', cue: '견갑을 고정하고 전완이 바닥과 수직에 가깝게. 전면어깨/삼두만 강하면 그립·터치 위치를 점검.' },
+    { id: 'bench', name: '바벨 벤치프레스', role: 'horizontal_push', primary: ['chest'], secondary: ['triceps', 'front_delt'], sets: 3, range: [6, 8], rest: 180, inc: 5, start: 20, mode: 'total', priority: 100, equipment: 'bench_rack', compound: true, why: '가슴 메인 수평 프레스', cue: '견갑을 고정하고 전완이 바닥과 수직에 가깝게. 전면어깨/삼두만 강하면 그립·터치 위치를 점검.' },
     // 2026-10-27 추가: 헬스장(작은 PT 샵)에 확실히 있는 장비로 하는 운동. 기존 운동보다 순위를 낮춰 교체 후보와 강조 날 운동으로 쓰인다.
     // 덤벨 벤치와 인클라인 덤벨 플라이는 55: 지난번에 한 케이블 플라이(90/20 - 1.5 = 3.0)를 로테이션으로 밀어내지 않는 값.
     { id: 'db_bench', name: '덤벨 벤치프레스', role: 'horizontal_push', primary: ['chest'], secondary: ['triceps', 'front_delt'], sets: 3, range: [8, 10], rest: 150, inc: 2, mode: 'per_dumbbell', priority: 55, equipment: 'dumbbell_bench', compound: true, why: '바벨 벤치가 찼을 때의 수평 프레스. 양손이 따로 움직여 좌우 차이가 드러난다' },
     { id: 'incline_db', name: '덤벨 인클라인 프레스', role: 'secondary_chest_press', primary: ['chest'], secondary: ['front_delt', 'triceps'], sets: 3, range: [8, 10], rest: 150, inc: 2, mode: 'per_dumbbell', priority: 92, equipment: 'dumbbell_bench', compound: true, why: '상부가슴 보완 프레스' },
     { id: 'chest_press', name: '체스트프레스 머신', role: 'secondary_chest_press', primary: ['chest'], secondary: ['triceps'], sets: 3, range: [8, 12], rest: 120, inc: 5, mode: 'machine', priority: 90, equipment: 'chest_press', compound: true, why: '안정적으로 가슴 볼륨 확보' },
     { id: 'smith_incline', name: '스미스 인클라인 프레스', role: 'secondary_chest_press', primary: ['chest'], secondary: ['front_delt', 'triceps'], sets: 3, range: [8, 12], rest: 150, inc: 5, mode: 'per_side', priority: 84, equipment: 'smith', compound: true, why: '고정 궤도의 상부가슴 프레스' },
-    { id: 'ohp', name: '바벨 오버헤드프레스', role: 'vertical_push', primary: ['front_delt'], secondary: ['side_delt', 'triceps'], sets: 3, range: [6, 10], rest: 180, inc: 5, mode: 'total', priority: 86, equipment: 'barbell', compound: true, why: '어깨 메인 프레스' },
+    { id: 'ohp', name: '바벨 오버헤드프레스', role: 'vertical_push', primary: ['front_delt'], secondary: ['side_delt', 'triceps'], sets: 3, range: [6, 10], rest: 180, inc: 5, start: 20, mode: 'total', priority: 86, equipment: 'barbell', compound: true, why: '어깨 메인 프레스' },
     { id: 'shoulder_machine', name: '머신 숄더프레스', role: 'vertical_push', primary: ['front_delt'], secondary: ['side_delt', 'triceps'], sets: 3, range: [8, 12], rest: 150, inc: 5, mode: 'machine', priority: 84, equipment: 'shoulder_press', compound: true, why: '안정적인 어깨 프레스' },
     { id: 'db_shoulder_press', name: '덤벨 숄더프레스', aliases: ['덤벨 오버헤드 프레스'], role: 'vertical_push', primary: ['front_delt'], secondary: ['side_delt', 'triceps'], sets: 3, range: [8, 12], rest: 150, inc: 2, mode: 'per_dumbbell', priority: 80, equipment: 'dumbbell_bench', compound: true, why: '등받이를 세운 벤치에 앉아 덤벨로 하는 어깨 프레스' },
     { id: 'lateral', name: '사이드 레터럴레이즈', role: 'lateral_delt', primary: ['side_delt'], secondary: [], sets: 3, range: [12, 20], rest: 75, inc: 1, mode: 'per_dumbbell', priority: 95, equipment: 'dumbbell', why: '측면삼각근 직접 볼륨' },
@@ -185,7 +185,7 @@ export const DB = {
   lower: [
     // axial: 바를 등(승모근)에 얹는 운동. 평소 하체 날에는 하루 한 종목만 넣고, 허리 통증을 고른 날에는 뺀다(정책 23절, 12/4 사용자 결정).
     // 허리 통증 다섯 번(10/29~12/3) 가운데 세 번이 앞의 스쿼트를 한계까지 한 뒤 두 번째로 바를 얹은 운동에서 났다.
-    { id: 'squat', name: '프리 스쿼트', role: 'squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [5, 8], rest: 210, inc: 5, mode: 'total', priority: 100, equipment: 'rack', compound: true, axial: true, why: '하체 메인 복합운동' },
+    { id: 'squat', name: '프리 스쿼트', role: 'squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [5, 8], rest: 210, inc: 5, start: 20, mode: 'total', priority: 100, equipment: 'rack', compound: true, axial: true, why: '하체 메인 복합운동' },
     { id: 'smith_squat', name: '스미스 스쿼트', role: 'secondary_squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [8, 10], rest: 180, inc: 5, mode: 'per_side', priority: 95, equipment: 'smith', compound: true, axial: true, why: '안정적인 하체 추가 볼륨' },
     { id: 'db_squat', name: '덤벨 스쿼트', role: 'secondary_squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [10, 15], rest: 120, inc: 2, mode: 'per_dumbbell', priority: 70, equipment: 'dumbbell', compound: true, why: '덤벨 두 개를 양손에 들고 하는 스쿼트. 랙이 찼을 때나 집에서' },
     // 허리 통증을 고른 하체 날의 스쿼트(정책 23절, 12/4 사용자 결정). 덤벨 하나를 가슴 앞에 들고 벤치에 엉덩이가 닿으면 일어나서,

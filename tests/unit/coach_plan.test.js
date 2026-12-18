@@ -63,6 +63,16 @@ test('워밍업: 첫 복합 60kg → 30, 40, 50 (체중·고립 운동은 없음
   assert.deepEqual(warmupPlan(profileFor(s, 'lateral'), 10, 'short'), []);
 });
 
+test('워밍업: 바벨은 빈 봉 20kg보다 가볍게 나오지 않는다 (12/12 오버헤드프레스 메모)', () => {
+  const s = freshState();
+  // 본세트 25kg 의 60%는 15kg 이지만 봉이 20kg라 워밍업은 20kg 하나다.
+  assert.deepEqual(warmupPlan(profileFor(s, 'ohp'), 25, 'short').map((x) => x.weight), [20]);
+  assert.deepEqual(warmupPlan(profileFor(s, 'squat'), 30, 'full').map((x) => x.weight), [20, 25]);
+  // 감량 처방도 봉 아래로 내려가지 않는다.
+  const r = prescribe(profileFor(s, 'ohp'), { sets: [{ type: 'main', done: true, weight: 20, reps: 3 }] });
+  assert.equal(r.weight, 20);
+});
+
 for (const part of ['push', 'pull', 'lower']) {
   for (const minutes of [30, 45, 60, 75]) {
     test(`계획: ${part} ${minutes}분은 핵심 슬롯을 모두 채우고 중복이 없다`, () => {
