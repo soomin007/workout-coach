@@ -184,10 +184,10 @@ test('등 보조 종목: 메인이 광배를 채우면 등 보조(아이소레�
   assert.ok(second.includes('pullup') && second.includes('row'));
 });
 
-test('코어: 기본 항회전은 무릎을 대지 않는 숄더 탭, 오늘 무릎 통증이면 버드독은 후보에서도 빠진다', () => {
+test('코어: 기본 항회전은 누워서 하는 데드버그, 오늘 무릎 통증이면 버드독은 후보에서도 빠진다 (12/14 버드독 메모)', () => {
   const at = new Date(2026, 9, 20, 18, 0);
   const s = freshState();
-  assert.ok(buildPlan(s, 'core', 30, at).planned.some((x) => x.id === 'shoulder_tap'));
+  assert.ok(buildPlan(s, 'core', 30, at).planned.some((x) => x.id === 'deadbug'));
   const bird = profileFor(s, 'bird_dog');
   assert.equal(isAvailable(s, bird), true);
   // 무릎 통증은 오늘 확인한 값일 때만 믿는다 (known-issues 11)
@@ -320,6 +320,17 @@ test('바이시클 크런치는 양쪽 합계라 목표를 짝수로 (10/11 메�
   const r = rx(s, 'bicycle_crunch');
   assert.equal(r.reps, 24);
   assert.match(r.note, /한쪽 12회씩/);
+});
+
+test('코어 항회전: 헬스장은 데드버그와 팰로프를 번갈아, 집에서는 지난번이 데드버그여도 데드버그 (12/18)', () => {
+  const at = new Date(2026, 11, 19, 18, 0);
+  const s = freshState();
+  const anti = (st, where = {}) => buildPlan(st, 'core', 60, at, where).planned.find((x) => x.slot === 'core_anti_rotation')?.id;
+  assert.equal(anti(s), 'deadbug');
+  s.history.push({ id: 'c1', date: '2026-12-14', part: 'core', source: 'manual', workSets: 10 });
+  s.performance.push(perf('deadbug', [[null, 10], [null, 10]], { part: 'core', date: '2026-12-14', sessionId: 'c1' }));
+  assert.equal(anti(s), 'pallof');
+  assert.equal(anti(s, { home: true }), 'deadbug');
 });
 
 test('번갈아 하는 운동의 하는 방법은 처방처럼 한 번마다 1회로 센다 (11/29 숄더 탭 메모, known-issues 65)', () => {

@@ -37,6 +37,7 @@ export const MUSCLE_LABEL = {
   chest: '가슴', back: '광배/등', upper_back: '상부등', front_delt: '전면어깨', side_delt: '측면어깨',
   rear_delt: '후면어깨', triceps: '삼두', biceps: '이두', quads: '대퇴사두', hamstring: '햄스트링',
   glute: '둔근', calf: '종아리', adductor: '내전근',
+  core: '복근', // 12/18 운동 설명 줄에 '주로 core'가 영어로 나왔다. 운동 탭(library.js)과 같은 이름
 };
 export const MUSCLE_BUDGET = {
   chest: 10, back: 12, upper_back: 8, front_delt: 6, side_delt: 8, rear_delt: 6, triceps: 6, biceps: 6,
@@ -219,11 +220,14 @@ export const DB = {
     { id: 'bicycle_crunch', name: '바이시클 크런치', role: 'core_rotation', primary: ['core'], secondary: [], sets: 2, range: [16, 30], rest: 45, inc: 0, mode: 'bodyweight', priority: 90, equipment: 'none', alternating: true, why: '옆구리(복사근): 굽히면서 비틀기. 양쪽을 합쳐 셉니다(22회 = 한쪽 11회씩)' },
     { id: 'russian_twist', name: '러시안 트위스트', role: 'core_rotation', primary: ['core'], secondary: [], sets: 2, range: [16, 30], rest: 45, inc: 0, mode: 'bodyweight', priority: 75, equipment: 'none', alternating: true, why: '옆구리 비틀기. 양쪽을 합쳐 셉니다' },
     { id: 'hollow_hold', name: '할로우 홀드', role: 'core_anti_extension', primary: ['core'], secondary: [], sets: 3, range: [15, 40], measure: 'seconds', rest: 45, inc: 0, mode: 'bodyweight', priority: 95, equipment: 'none', why: '허리를 바닥에 붙인 채 몸을 바나나처럼 버티는 강한 항신전. 쉬운 버전이 데드버그' },
-    { id: 'deadbug', name: '데드버그', role: 'core_anti_extension', primary: ['core'], secondary: [], sets: 3, range: [8, 12], rest: 45, inc: 0, mode: 'bodyweight', priority: 85, equipment: 'none', why: '허리를 바닥에 붙인 채 버티는 항신전 (할로우 홀드가 어려울 때)', cue: '허벅지만 뻐근하면 무릎을 더 굽히고 범위를 줄이기.' },
+    // 12/18: 버드독은 받치는 무릎이 두 번 아팠고(10/4, 12/14) 숄더 탭은 세 번 모두 남은 반복 0에 흔들림을 못 잡았다(11/29).
+    // 누워서 하는 데드버그를 항회전 기본으로 옮겼다. 헬스장에서는 지난번 운동을 피하는 감점(accessoryRepeatPenalty)으로 팰로프와 번갈아 나오고,
+    // 집에서는 감점을 받아도 숄더 탭과 버드독(65)보다 높아 늘 데드버그다. 항신전 자리는 할로우 홀드가 그대로 맡는다.
+    { id: 'deadbug', name: '데드버그', role: 'core_anti_rotation', primary: ['core'], secondary: [], sets: 2, range: [8, 12], rest: 45, inc: 0, mode: 'bodyweight', priority: 100, equipment: 'none', why: '누워서 팔과 반대쪽 다리를 뻗으며 허리가 뜨거나 골반이 돌지 않게 버틴다. 무릎을 바닥에 대지 않는다', cue: '허벅지만 뻐근하면 무릎을 더 굽히고 범위를 줄이기.' },
     { id: 'plank', name: '플랭크', role: 'core_anti_extension', primary: ['core'], secondary: [], sets: 3, range: [20, 45], measure: 'seconds', rest: 45, inc: 0, mode: 'bodyweight', priority: 80, equipment: 'none', why: '몸통 전면 버티기' },
-    { id: 'shoulder_tap', name: '플랭크 숄더 탭', role: 'core_anti_rotation', primary: ['core'], secondary: ['front_delt'], sets: 2, range: [10, 20], rest: 45, inc: 0, mode: 'bodyweight', priority: 100, equipment: 'none', alternating: true, why: '무릎을 대지 않는 항회전. 한 손을 뗄 때 몸통이 돌아가지 않게 버틴다. 양쪽을 합쳐 셉니다(18회 = 한쪽 9회씩)' },
-    // kneeling: 무릎을 바닥에 대는 운동. 오늘 무릎 통증을 골랐으면 뺀다. 매트를 깔아도 무릎이 아팠다는 사용자 보고(2026-10-04)로 우선순위를 낮췄다.
-    { id: 'bird_dog', name: '버드독', role: 'core_anti_rotation', primary: ['core'], secondary: [], sets: 2, range: [6, 10], rest: 45, inc: 0, mode: 'bodyweight', priority: 80, equipment: 'none', unilateral: true, kneeling: true, why: '골반 회전을 막는 항회전 (McGill 빅3)', cue: '뻗은 자세에서 2~3초 멈추기. 골반이 돌아가지 않게.' },
+    { id: 'shoulder_tap', name: '플랭크 숄더 탭', role: 'core_anti_rotation', primary: ['core'], secondary: ['front_delt'], sets: 2, range: [10, 20], rest: 45, inc: 0, mode: 'bodyweight', priority: 65, equipment: 'none', alternating: true, why: '무릎을 대지 않는 항회전. 한 손을 뗄 때 몸통이 돌아가지 않게 버틴다. 양쪽을 합쳐 셉니다(18회 = 한쪽 9회씩)' },
+    // kneeling: 무릎을 바닥에 대는 운동. 오늘 무릎 통증을 골랐으면 뺀다. 매트를 깔아도 무릎이 아팠다는 사용자 보고(2026-10-04, 12/14 다시)로 우선순위를 낮췄다.
+    { id: 'bird_dog', name: '버드독', role: 'core_anti_rotation', primary: ['core'], secondary: [], sets: 2, range: [6, 10], rest: 45, inc: 0, mode: 'bodyweight', priority: 65, equipment: 'none', unilateral: true, kneeling: true, why: '골반 회전을 막는 항회전 (McGill 빅3)', cue: '뻗은 자세에서 2~3초 멈추기. 골반이 돌아가지 않게.' },
     { id: 'pallof', name: '팰로프 프레스', role: 'core_anti_rotation', primary: ['core'], secondary: [], sets: 2, range: [10, 12], rest: 45, inc: 5, start: 5, mode: 'machine', priority: 90, equipment: 'cable', unilateral: true, why: '케이블 당김에 버티는 항회전' },
     { id: 'side_plank', name: '사이드 플랭크', role: 'core_lateral', primary: ['core'], secondary: [], sets: 2, range: [15, 40], measure: 'seconds', rest: 45, inc: 0, mode: 'bodyweight', priority: 100, equipment: 'none', unilateral: true, why: '옆구리 항측굴 (McGill 빅3)' },
     // 2026-11-01 추가(정책 22절): 코어 날 남는 시간에 붙이는 맨몸 정적 스트레칭. PT 선생님이 햄스트링이 뻣뻣하다고 했다.

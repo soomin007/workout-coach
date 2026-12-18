@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { importAny, ImportError } from '../../app/js/core/migrate.js';
 import { createStore, memoryLocal, LS_KEY } from '../../app/js/core/store.js';
+import { catalogById } from '../../app/js/core/catalog.js';
 
 const fx = (name) => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8'));
 
@@ -65,7 +66,7 @@ test('v9: 편측 좌우가 다르면 split, 같으면 하나로 합친다. 미�
 
 test('v9: core 역할 이름과 사용자 운동, 진행 중 세션 완료 세트를 보존한다', () => {
   const { state } = importAny(fx('v9_synthetic.json'));
-  assert.equal(state.performance.find((p) => p.exerciseId === 'deadbug').slot, 'core_anti_extension');
+  assert.equal(state.performance.find((p) => p.exerciseId === 'deadbug').slot, catalogById('deadbug').role, 'v9 의 core 는 지금 카탈로그 역할로 (데드버그는 12/18 부터 항회전)');
   assert.equal(state.customExercises.length, 1);
   assert.equal(state.performance.find((p) => p.name === '힙쓰러스트').exerciseId, 'custom:힙쓰러스트:abc');
   const live = state.performance.filter((p) => p.sessionId === 's_live');

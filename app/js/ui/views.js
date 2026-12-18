@@ -384,7 +384,7 @@ function guideHtml(e) {
     ${gr ? `<div class="guide-h">지금 그립: ${joinMeta(gr.name.split(', '))} ${nw(`(${esc(gr.hold)})`)}</div>${list(gr.how, 'ul')}` : ''}
     ${g ? `<div class="guide-h">하는 방법</div>${list(g.how, 'ol')}<div class="guide-h">주의할 점</div>${list(g.caution, 'ul')}` : '<div class="small">직접 만든 운동이라 설명이 없습니다. 메모에 자세 포인트를 적어 두세요.</div>'}
     ${e.cue ? `<div class="guide-h">내 체크 포인트</div><div>${esc(e.cue)}</div>` : ''}
-    <div class="tiny" style="margin-top:6px">${[slotLabel(e.slot), muscles ? `주로 ${muscles}` : '', e.why].filter(Boolean).map(esc).join(', ')}</div></details>`;
+    <div class="tiny" style="margin-top:6px">${[slotLabel(e.slot), muscles ? `주로 ${muscles}` : '', e.why].filter(Boolean).map(escText).join(', ')}</div></details>`;
 }
 
 // 세션 머리: 왼쪽은 부위와 조건, 오른쪽은 시계와 버튼. 요약(예상 시간과 세트 수)은 카드 전체 폭 줄에 둔다.
