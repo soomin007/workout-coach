@@ -253,7 +253,8 @@ test('목표: 근력이면 복합 운동만 낮은 반복과 긴 휴식, 근지�
   assert.deepEqual(profileFor(s, 'curl').range, [8, 12], '고립 운동은 그대로');
   s.settings.goal = 'endurance';
   assert.deepEqual(profileFor(s, 'curl').range, [12, 15], 'ACSM 2009 초중급자 근지구력 10~15회 (11/23)');
-  assert.deepEqual(profileFor(s, 'squat').range, [12, 15]);
+  assert.deepEqual(profileFor(s, 'squat').range, [8, 12], '프리 스쿼트는 반복을 덜 늘린다 (12/26)');
+  assert.deepEqual(profileFor(s, 'smith_squat').range, [12, 15]);
   assert.deepEqual(profileFor(s, 'abduction').range, [12, 20], '카탈로그 상한이 15회보다 높으면 그대로');
   assert.deepEqual(profileFor(s, 'plank').range, [20, 45], '시간형은 그대로');
   s.prefs.curl = { range: [6, 10] };

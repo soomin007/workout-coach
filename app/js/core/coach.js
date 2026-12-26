@@ -14,7 +14,8 @@ export function goalRange(goal, base) {
   const [lo, hi] = base.range || [8, 12];
   if ((base.measure || 'reps') !== 'reps') return { range: [lo, hi], rest: base.rest || 90 };
   if (goal === 'strength' && base.compound) return { range: hi <= 8 ? [Math.max(3, lo - 2), Math.max(5, hi - 2)] : [5, 8], rest: Math.max(base.rest || 90, 180) };
-  if (goal === 'endurance') return { range: [Math.max(lo, 12), Math.max(hi, 15)], rest: Math.min(base.rest || 90, 75) };
+  // 근지구력에서도 반복을 덜 늘리는 운동은 카탈로그의 enduranceRange 를 쓴다(프리 스쿼트, 정책 14절).
+  if (goal === 'endurance') return { range: base.enduranceRange ? [...base.enduranceRange] : [Math.max(lo, 12), Math.max(hi, 15)], rest: Math.min(base.rest || 90, 75) };
   return { range: [lo, hi], rest: base.rest || 90 };
 }
 

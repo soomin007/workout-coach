@@ -188,6 +188,41 @@ test('직접 추가한 케이블 해머컬은 카탈로그의 케이블 해머�
   assert.equal(guideFor('cable_hammer').how.length, 3);
 });
 
+test('직접 추가한 케이블 이두 컬은 카탈로그 운동으로 옮겨지고 25kg에서 잇는다 (12/26)', async () => {
+  const { guideFor } = await import('../../app/js/core/guide.js');
+  const s = freshState();
+  const cid = 'custom:케이블_이두_컬:my3wlr65';
+  s.customExercises.push({ id: cid, name: '케이블 이두 컬', part: 'pull', role: 'biceps', primary: ['biceps'], secondary: [], sets: 3, range: [8, 12], rest: 90, inc: 5, mode: 'machine', priority: 50, equipment: 'gym' });
+  s.performance.push({ ...rec('2026-12-26', cid, [set(25, 12), set(25, 12)]), part: 'pull' });
+  const n = normalizeState(s);
+  assert.equal(n.customExercises.length, 0);
+  assert.equal(n.performance[0].exerciseId, 'cable_curl');
+  const p = profileFor(n, 'cable_curl');
+  assert.deepEqual([p.equipment, p.inc, p.start], ['cable', 5, 5]);
+  assert.ok(prescribeForOrder(p, n, 0).weight >= 25);
+  assert.equal(guideFor('cable_curl').how.length, 3);
+});
+
+test('푸시다운을 로프로 바꿔 가벼워진 날이 새 기준이 되고, 예전 V바 40kg로 돌아가지 않는다 (12/22 메모)', () => {
+  const s = freshState();
+  s.performance.push({ ...rec('2026-12-05', 'pushdown', [set(40, 12), set(40, 12)]), part: 'push', grip: 'v_bar', prefatigue: 4 });
+  s.performance.push({ ...rec('2026-12-22', 'pushdown', [set(25, 12), set(25, 12), set(25, 12)]), part: 'push', grip: 'rope', prefatigue: 2.5 });
+  const p = profileFor(s, 'pushdown');
+  for (const pf of [0, 4]) assert.ok(prescribeForOrder(p, s, pf, 'rope').weight <= 30);
+});
+
+test('근지구력에서도 프리 스쿼트는 8~12회이고, 12~15회 때 기록에서 50kg × 10회로 잇는다 (12/15 메모)', () => {
+  const s = freshState();
+  s.settings.goal = 'endurance';
+  assert.deepEqual(profileFor(s, 'squat').range, [8, 12]);
+  assert.deepEqual(profileFor(s, 'smith_squat').range, [12, 15]);
+  s.performance.push({ ...rec('2026-12-23', 'squat', [set(50, 12), set(50, 10)]), part: 'lower', range: [12, 15], effort: 'hard' });
+  const rx = prescribeForOrder(profileFor(s, 'squat'), s, 0);
+  assert.deepEqual([rx.weight, rx.reps], [50, 10]);
+  s.settings.goal = 'hypertrophy';
+  assert.deepEqual(profileFor(s, 'squat').range, [5, 8]);
+});
+
 test('이지바 운동은 빈 바 10kg부터 5kg 단위 총중량, 이지바를 끄면 추천하지 않는다', async () => {
   const { isAvailable } = await import('../../app/js/core/plan.js');
   const s = freshState();

@@ -14,7 +14,7 @@ const endurance = () => { const s = freshState(); s.settings.goal = 'endurance';
 
 test('목표를 바꿔 범위가 올라가면 실패로 읽지 않고 힘을 추정해 낮춘다: 스쿼트 60kg × 7회(5~8회)에서 12~15회 (11/23 세션 메모)', () => {
   const s = endurance();
-  const p = profileFor(s, 'squat');
+  const p = { ...profileFor(s, 'squat'), range: [12, 15] }; // 12/26 부터 스쿼트 기본은 8~12회라 그때 범위를 직접 준다
   const r = prescribe(p, rec('squat', '2026-11-09', [[60, 7], [60, 7, 2]], { range: [5, 8], effort: 'ok' }));
   assert.deepEqual([r.kind, r.weight, r.reps], ['range_change', 50, 12]);
   assert.match(r.note, /설정한 목표\(근지구력\)에 맞춰 반복 범위가 5~8회에서 12~15회로 바뀌었습니다/);
@@ -52,7 +52,7 @@ test('운동별로 범위를 직접 바꾼 경우의 안내', () => {
 test('범위가 바뀐 뒤 첫 처방에는 순서 보정을 얹지 않는다: 지친 뒤 기록의 첫 세트 60kg로 되돌아가지 않는다', () => {
   const s = endurance();
   s.performance = [rec('squat', '2026-11-09', [[60, 7], [60, 7, 2]], { range: [5, 8], effort: 'ok', prefatigue: 4 })];
-  const r = prescribeForOrder(profileFor(s, 'squat'), s, 0);
+  const r = prescribeForOrder({ ...profileFor(s, 'squat'), range: [12, 15] }, s, 0);
   assert.deepEqual([r.kind, r.weight, r.reps], ['range_change', 50, 12]);
 });
 

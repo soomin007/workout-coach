@@ -39,9 +39,10 @@ export const MUSCLE_LABEL = {
   glute: '둔근', calf: '종아리', adductor: '내전근',
   core: '복근', // 12/18 운동 설명 줄에 '주로 core'가 영어로 나왔다. 운동 탭(library.js)과 같은 이름
 };
+// 햄스트링은 8에서 6으로(2026-12-26, 정책 7절): 하체가 주 1회이고 힌지를 피해 직접 운동이 레그컬뿐이다.
 export const MUSCLE_BUDGET = {
   chest: 10, back: 12, upper_back: 8, front_delt: 6, side_delt: 8, rear_delt: 6, triceps: 6, biceps: 6,
-  quads: 10, hamstring: 8, glute: 8,
+  quads: 10, hamstring: 6, glute: 8,
 };
 export const PART_MUSCLES = {
   push: ['chest', 'front_delt', 'side_delt', 'triceps'],
@@ -180,13 +181,15 @@ export const DB = {
     // 사용자가 직접 추가했던 '케이블 해머컬'(11/24)을 카탈로그로 옮겼다. 같은 이름의 직접 추가 운동과 기록은 adoptCatalog 가 이 id 로 옮긴다.
     // 우선순위 70: 해머컬(78), 인클라인 덤벨 컬(74)보다 낮아 평소 구성은 그대로고, 교체 후보와 운동 추가로 고른다(정책 20절).
     { id: 'cable_hammer', name: '케이블 해머컬', aliases: ['로프 해머컬', '케이블 로프 해머컬'], role: 'biceps_secondary', primary: ['biceps'], secondary: ['brachialis'], sets: 2, range: [10, 15], rest: 75, inc: 5, start: 5, mode: 'machine', priority: 70, equipment: 'cable', why: '로프를 엄지가 위로 오게 잡고 당겨 상완근과 이두를 함께 씁니다' },
+    // 12/26 에 직접 추가한 '케이블 이두 컬'도 같은 방법으로 옮겼다. 우선순위 72: 덤벨 컬(90), 이지바 컬(76)보다 낮아 평소 구성은 그대로다(정책 20절).
+    { id: 'cable_curl', name: '케이블 이두 컬', aliases: ['케이블 컬', '케이블 바이셉 컬'], role: 'biceps', primary: ['biceps'], secondary: [], sets: 2, range: [8, 12], rest: 75, inc: 5, start: 5, mode: 'machine', priority: 72, equipment: 'cable', why: '팔을 편 자세에서도 케이블이 계속 당겨 이두가 쉬지 않습니다' },
     { id: 'incline_curl', name: '인클라인 덤벨 컬', role: 'biceps_secondary', primary: ['biceps'], secondary: [], sets: 2, range: [10, 15], rest: 75, inc: 2, mode: 'per_dumbbell', priority: 74, equipment: 'dumbbell_bench', why: '팔이 몸 뒤로 늘어진 자세에서 시작해 이두를 늘린 채 자극' },
     { id: 'ez_curl', name: '이지바 컬', role: 'biceps', primary: ['biceps'], secondary: [], sets: 2, range: [8, 12], rest: 75, inc: 5, start: 10, mode: 'total', priority: 76, equipment: 'ez_bar', why: '두 손으로 함께 드는 이두 운동. 굽은 바라 손목이 편하다' },
   ],
   lower: [
     // axial: 바를 등(승모근)에 얹는 운동. 평소 하체 날에는 하루 한 종목만 넣고, 허리 통증을 고른 날에는 뺀다(정책 23절, 12/4 사용자 결정).
     // 허리 통증 다섯 번(10/29~12/3) 가운데 세 번이 앞의 스쿼트를 한계까지 한 뒤 두 번째로 바를 얹은 운동에서 났다.
-    { id: 'squat', name: '프리 스쿼트', role: 'squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [5, 8], rest: 210, inc: 5, start: 20, mode: 'total', priority: 100, equipment: 'rack', compound: true, axial: true, why: '하체 메인 복합운동' },
+    { id: 'squat', name: '프리 스쿼트', role: 'squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [5, 8], enduranceRange: [8, 12], rest: 210, inc: 5, start: 20, mode: 'total', priority: 100, equipment: 'rack', compound: true, axial: true, why: '하체 메인 복합운동' },
     { id: 'smith_squat', name: '스미스 스쿼트', role: 'secondary_squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [8, 10], rest: 180, inc: 5, mode: 'per_side', priority: 95, equipment: 'smith', compound: true, axial: true, why: '안정적인 하체 추가 볼륨' },
     { id: 'db_squat', name: '덤벨 스쿼트', role: 'secondary_squat', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 3, range: [10, 15], rest: 120, inc: 2, mode: 'per_dumbbell', priority: 70, equipment: 'dumbbell', compound: true, why: '덤벨 두 개를 양손에 들고 하는 스쿼트. 랙이 찼을 때나 집에서' },
     // 허리 통증을 고른 하체 날의 스쿼트(정책 23절, 12/4 사용자 결정). 덤벨 하나를 가슴 앞에 들고 벤치에 엉덩이가 닿으면 일어나서,
