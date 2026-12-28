@@ -20,7 +20,7 @@ export function setText(z, measure = 'reps') {
   const u = measure === 'seconds' ? '초' : '';
   const reps = z.split ? `L${z.leftReps ?? '-'}/R${z.rightReps ?? '-'}${u}` : `${z.reps ?? '-'}${u}`;
   const w = z.weight === null || z.weight === undefined ? '' : `${z.weight}kg×`;
-  return `${w}${reps}${z.rir !== null && z.rir !== undefined ? ` RIR${z.rir}` : ''}`;
+  return `${w}${reps}${z.rir !== null && z.rir !== undefined ? ` RIR${z.rir}` : ''}${z.assisted ? ' (보조받음)' : ''}`;
 }
 
 export function toTXT(state) {

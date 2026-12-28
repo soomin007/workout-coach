@@ -286,3 +286,33 @@ test('덤벨 스쿼트는 집에 덤벨이 있으면 집 운동에 나오고, �
   assert.equal(isAvailable(s, profileFor(s, 'db_squat'), { home: true }), true);
   assert.equal(isAvailable(s, profileFor(s, 'smith_hip_thrust'), { home: true }), false);
 });
+
+test('직접 추가한 레그프레스는 카탈로그 운동으로 옮겨지고 한쪽당 20kg에서 잇는다, 계획에는 넣지 않는다 (12/28)', async () => {
+  const { guideFor } = await import('../../app/js/core/guide.js');
+  const s = freshState();
+  const cid = 'custom:레그프레스:my71yvcn';
+  s.customExercises.push({ id: cid, name: '레그프레스', part: 'lower', role: 'secondary_lower', primary: ['quads'], secondary: [], sets: 3, range: [8, 12], rest: 120, inc: 2.5, mode: 'per_side', priority: 50, equipment: 'gym' });
+  s.performance.push(rec('2026-12-28', cid, [set(20, 15), set(20, 10, { rir: 0 })], { range: [8, 12], effort: 'hard', prefatigue: 5 }));
+  const n = normalizeState(s);
+  assert.equal(n.customExercises.length, 0);
+  assert.equal(n.performance[0].exerciseId, 'leg_press');
+  const p = profileFor(n, 'leg_press');
+  assert.deepEqual([p.mode, p.inc, p.equipment, p.manualOnly], ['per_side', 2.5, 'leg_press', true]);
+  assert.equal(prescribeForOrder(p, n, 5).weight, 20);
+  assert.equal(guideFor('leg_press').how.length, 3);
+});
+
+test('보조받은 세트(assisted)는 처방에서 빠지고, 모두 보조면 앞선 기록에서 잇는다 (12/28 메모)', () => {
+  const s = freshState();
+  const help = { assisted: true };
+  s.performance.push(
+    rec('2026-12-15', 'leg_extension', [set(30, 14), set(30, 14)], { effort: 'hard' }),
+    rec('2026-12-28', 'leg_extension', [set(45, 20, help), set(45, 10, help)], { effort: 'hard' }),
+    rec('2026-12-28', 'legcurl', [set(30, 15), set(35, 20, help), set(25, 10)], { effort: 'hard', tired: true }),
+  );
+  const n = normalizeState(s);
+  assert.equal(n.performance[1].sets[0].assisted, true, '불러올 때 표시가 남는다');
+  assert.equal(n.performance[1].sets.length, 2, '기록에는 그대로 남는다');
+  assert.equal(prescribeForOrder(profileFor(n, 'leg_extension'), n, 0).weight, 30);
+  assert.equal(prescribeForOrder(profileFor(n, 'legcurl'), n, 0).weight, 30);
+});

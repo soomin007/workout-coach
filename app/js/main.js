@@ -807,7 +807,7 @@ async function editPref(exerciseId) {
       <label class="field">목표 최소<input type="number" name="lo" min="1" value="${p.range[0]}"></label>
       <label class="field">목표 최대<input type="number" name="hi" min="1" value="${p.range[1]}"></label>
     </div>
-    <p class="tiny" style="margin-top:6px">한쪽당: 한쪽에 꽂은 원판만 적습니다(스미스). 원판 합계: 양쪽 원판을 더해 적습니다(레그프레스). 증량 단위도 같은 기준입니다.</p>
+    <p class="tiny" style="margin-top:6px">한쪽당: 한쪽에 꽂은 원판만 적습니다(스미스, 레그프레스). 원판 합계: 양쪽 원판을 더해 적습니다(싱글 레그프레스). 증량 단위도 같은 기준입니다.</p>
     <div class="actions"><button class="btn" data-sheet-value="reset">기본값으로</button><button class="btn primary" data-sheet-value="ok">저장</button></div>`,
   { collect: (b) => Object.fromEntries([...b.querySelectorAll('[name]')].map((x) => [x.name, x.value])) });
   if (!r) return;

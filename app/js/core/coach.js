@@ -95,13 +95,22 @@ function withBaselineNote(state, exerciseId, rx) {
   return { ...rx, note: `${m}/${d}부터 깊이나 자세를 바꿔 다시 재는 운동이라, 그 전 기록은 처방에 쓰지 않습니다. ${rx.note}` };
 }
 
+// 트레이너가 도와준 세트(assisted)를 뺀 기록 (코칭 정책 18절). 혼자 든 무게가 아니라 처방에 쓰지 않는다.
+// 혼자 한 본세트가 하나도 없으면 null: 그 기록은 건너뛰고 앞선 기록에서 잇는다. 주간 볼륨과 기록 화면에는 그대로 남는다.
+// 표시는 운동 메모를 보고 PC 에서 data.json 의 세트에 넣는다(운동 중 버튼을 늘리지 않는다).
+export function soloRecord(p) {
+  if (!(p.sets || []).some((z) => z.assisted)) return p;
+  const sets = p.sets.filter((z) => !z.assisted);
+  return sets.some((z) => z.done && z.type === 'main') ? { ...p, sets } : null;
+}
+
 // 이 운동의 처방에 쓸 수 있는 기록을 최근 것부터. 같은 날이면 나중에 저장한 기록이 먼저다.
 function recordsNewestFirst(state, exerciseId) {
   const ok = usableRecord(state, exerciseId);
   return (state.performance || []).map((p, i) => ({ p, i }))
     .filter(({ p }) => ok(p))
     .sort((a, b) => b.p.date.localeCompare(a.p.date) || b.i - a.i)
-    .map((x) => x.p);
+    .map((x) => soloRecord(x.p)).filter(Boolean);
 }
 
 // heavy: undefined → 전부, false → 평소 기록만, true → 무거운 날 기록만.

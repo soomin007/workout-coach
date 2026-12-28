@@ -57,7 +57,7 @@ function recSummary(p) {
   const u = p.measure === 'seconds' ? '초' : '회';
   return (p.sets || []).filter((z) => z.done && z.type === 'main').map((z) => {
     const r = z.split ? `L${z.leftReps ?? '-'}/R${z.rightReps ?? '-'}` : `${setReps(z) ?? '-'}`;
-    return `${z.weight !== null && z.weight !== undefined ? `${z.weight}kg × ` : ''}${r}${u}`;
+    return `${z.weight !== null && z.weight !== undefined ? `${z.weight}kg\u00a0×\u00a0` : ''}${r}${u}${z.assisted ? '(보조받음)' : ''}`;
   }).join(', ');
 }
 

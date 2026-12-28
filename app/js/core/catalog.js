@@ -200,6 +200,9 @@ export const DB = {
     // 허리 부담으로 건너뛰었다(11/9 메모, 9/24 뒤로 기록 없음). 지우지 않고 교체와 운동 추가로만 고른다(manualOnly).
     // 계획의 보조 자리에는 허리 부담이 없는 레그 익스텐션이 들어간다.
     { id: 'legpress', name: '싱글 레그프레스', role: 'secondary_lower', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 2, range: [8, 12], rest: 120, inc: 5, mode: 'plates', priority: 88, equipment: 'leg_press', unilateral: true, manualOnly: true, why: '편측 하체 추가 볼륨', cue: '왼쪽 무릎/대퇴사두 우세와 오른쪽 둔근 우세를 관찰. 무릎 궤적·골반 회전·뒤꿈치 들림 체크.' },
+    // 12/28 에 직접 추가한 '레그프레스'(두 발)를 카탈로그로 옮겼다. 무게는 사용자가 고른 대로 한쪽당이고, 한 단계 2.5kg는 양쪽 합 5kg다.
+    // 싱글과 같은 이유로 계획에는 넣지 않는다(정책 23절).
+    { id: 'leg_press', name: '레그프레스', role: 'secondary_lower', primary: ['quads', 'glute'], focus: ['quads'], secondary: [], sets: 2, range: [8, 12], rest: 120, inc: 2.5, mode: 'per_side', priority: 50, equipment: 'leg_press', manualOnly: true, why: '등받이에 기대 두 발로 미는 하체 추가 볼륨' },
     { id: 'leg_extension', name: '레그 익스텐션', role: 'secondary_lower', primary: ['quads'], focus: ['quads'], secondary: [], sets: 2, range: [10, 15], rest: 75, inc: 5, mode: 'machine', priority: 84, equipment: 'leg_extension', why: '앞 허벅지 고립. 무릎만 굽혔다 펴서 허리 부담이 없다' },
     { id: 'abduction', name: '힙 어브덕션 (다리 벌리기)', aliases: ['힙 어브덕션'], role: 'glute_med', primary: ['glute'], secondary: [], sets: 2, range: [12, 20], rest: 75, inc: 5, ladder: 'abduction', mode: 'machine', priority: 78, equipment: 'abduction', why: '둔근 보조' },
     // 추천 자리에는 넣지 않는다(내전근은 주간 볼륨 대상이 아니다). 운동 추가로 직접 넣는다(10/23 메모).

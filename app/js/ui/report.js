@@ -79,7 +79,7 @@ function trendChart(pts, unit) {
 
 // 운동 한 번의 대표값: 무게가 있으면 추정 최대 무게(Epley + 남은 반복), 없으면 최고 반복(또는 초)
 function sessionPoint(p) {
-  const mains = (p.sets || []).filter((z) => z.done && z.type === 'main' && setReps(z) !== null);
+  const mains = (p.sets || []).filter((z) => z.done && z.type === 'main' && !z.assisted && setReps(z) !== null); // 도움받은 세트는 실력 추이에서 뺀다
   if (!mains.length) return null;
   const sec = p.measure === 'seconds';
   const weighted = mains.filter((z) => z.weight > 0 && !sec);
